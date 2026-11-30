@@ -44,6 +44,8 @@ Com a planilha de exemplo:
 python gerar_relatorio.py vendas_exemplo.xlsx --saida relatorio.html
 ```
 
+A saída HTML é gravada em um arquivo temporário no mesmo diretório e substitui o relatório anterior somente após a gravação completa. Se a gravação falhar, o relatório anterior é preservado.
+
 Abra o arquivo `relatorio.html` gerado no navegador. Para usar outra planilha, passe o caminho do arquivo como primeiro argumento.
 
 ## Validar uma planilha sem gerar relatório
