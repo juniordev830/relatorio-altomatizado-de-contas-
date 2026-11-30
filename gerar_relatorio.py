@@ -19,6 +19,7 @@ O script gera "relatorio.html" na mesma pasta, com resumo estatístico e gráfic
 import math
 import pandas as pd
 import argparse
+import os
 from html import escape
 import matplotlib
 matplotlib.use("Agg")  # não precisa de interface gráfica
@@ -206,7 +207,7 @@ def montar_html(df: pd.DataFrame, imgs: dict) -> str:
 
 def salvar_relatorio(saida: Path, html: str) -> None:
     """Substitui o relatório somente depois de gravar o HTML completo."""
-    destino = saida.resolve()
+    destino = Path(saida)
     temporario = None
     try:
         with NamedTemporaryFile(
@@ -214,6 +215,8 @@ def salvar_relatorio(saida: Path, html: str) -> None:
         ) as arquivo:
             temporario = Path(arquivo.name)
             arquivo.write(html)
+            arquivo.flush()
+            os.fsync(arquivo.fileno())
         temporario.replace(destino)
     finally:
         if temporario is not None:
