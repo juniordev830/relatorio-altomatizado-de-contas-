@@ -94,3 +94,30 @@ def test_cli_preserves_excel_file_when_output_points_to_input(tmp_path):
     )
     assert result.returncode == 0
     assert source.read_bytes() == original
+
+
+def test_atomic_report_replaces_previous_content(tmp_path):
+    from gerar_relatorio import salvar_relatorio
+
+    output = tmp_path / "report.html"
+    output.write_text("anterior", encoding="utf-8")
+    salvar_relatorio(output, "relatório novo")
+    assert output.read_text(encoding="utf-8") == "relatório novo"
+    assert list(tmp_path.iterdir()) == [output]
+
+
+def test_atomic_report_preserves_previous_content_on_sync_failure(tmp_path, monkeypatch):
+    import pytest
+    import gerar_relatorio
+
+    output = tmp_path / "report.html"
+    output.write_text("anterior", encoding="utf-8")
+
+    def fail(_fd):
+        raise OSError("falha simulada")
+
+    monkeypatch.setattr(gerar_relatorio.os, "fsync", fail)
+    with pytest.raises(OSError, match="falha simulada"):
+        gerar_relatorio.salvar_relatorio(output, "novo")
+    assert output.read_text(encoding="utf-8") == "anterior"
+    assert list(tmp_path.iterdir()) == [output]

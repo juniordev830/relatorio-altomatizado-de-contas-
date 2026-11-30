@@ -19,6 +19,7 @@ O script gera "relatorio.html" na mesma pasta, com resumo estatístico e gráfic
 import math
 import pandas as pd
 import argparse
+import os
 from html import escape
 import matplotlib
 matplotlib.use("Agg")  # não precisa de interface gráfica
@@ -28,6 +29,7 @@ from datetime import datetime
 from zipfile import BadZipFile
 import base64
 from io import BytesIO
+from tempfile import NamedTemporaryFile
 
 # ============================================================
 # CONFIGURAÇÕES — ajuste aqui para a sua planilha
@@ -203,6 +205,24 @@ def montar_html(df: pd.DataFrame, imgs: dict) -> str:
     return html
 
 
+def salvar_relatorio(saida: Path, html: str) -> None:
+    """Substitui o relatório somente depois de gravar o HTML completo."""
+    destino = Path(saida)
+    temporario = None
+    try:
+        with NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=destino.parent, delete=False
+        ) as arquivo:
+            temporario = Path(arquivo.name)
+            arquivo.write(html)
+            arquivo.flush()
+            os.fsync(arquivo.fileno())
+        temporario.replace(destino)
+    finally:
+        if temporario is not None:
+            temporario.unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Gera um relatório HTML a partir de uma planilha Excel.")
     parser.add_argument("arquivo", nargs="?", default=ARQUIVO_ENTRADA, help="Caminho do arquivo .xlsx")
@@ -239,7 +259,7 @@ def main():
     html = montar_html(df, imgs)
 
     try:
-        saida.write_text(html, encoding="utf-8")
+        salvar_relatorio(saida, html)
     except OSError as error:
         parser.error(str(error))
     print(f"Relatório salvo em: {args.saida}")
