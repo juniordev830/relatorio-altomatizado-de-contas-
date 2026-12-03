@@ -135,7 +135,7 @@ def parse_aba(value: str):
         return value
 
 
-def montar_html(df: pd.DataFrame, imgs: dict) -> str:
+def montar_html(df: pd.DataFrame, imgs: dict, *, nome_planilha: str = ARQUIVO_ENTRADA) -> str:
     """Monta o relatório HTML final."""
     total = df[COLUNA_VALOR].sum()
     media = df[COLUNA_VALOR].mean()
@@ -185,7 +185,7 @@ def montar_html(df: pd.DataFrame, imgs: dict) -> str:
 </head>
 <body>
     <h1>Relatório de Dados</h1>
-    <p>Gerado a partir de <b>{escape(ARQUIVO_ENTRADA)}</b> em {datetime.now().strftime('%d/%m/%Y %H:%M')}</p>
+    <p>Gerado a partir de <b>{escape(nome_planilha)}</b> em {datetime.now().strftime('%d/%m/%Y %H:%M')}</p>
 
     <div class="cards">
         <div class="card"><div class="valor">{total:,.2f}</div><div class="label">Total ({COLUNA_VALOR})</div></div>
@@ -256,7 +256,7 @@ def main():
     }
 
     print("Montando relatório...")
-    html = montar_html(df, imgs)
+    html = montar_html(df, imgs, nome_planilha=caminho.name)
 
     try:
         salvar_relatorio(saida, html)
