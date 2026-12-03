@@ -121,3 +121,23 @@ def test_atomic_report_preserves_previous_content_on_sync_failure(tmp_path, monk
         gerar_relatorio.salvar_relatorio(output, "novo")
     assert output.read_text(encoding="utf-8") == "anterior"
     assert list(tmp_path.iterdir()) == [output]
+
+
+def test_cli_report_identifies_the_selected_workbook_without_its_directory(tmp_path):
+    directory = tmp_path / "pasta-privada-do-exemplo"
+    directory.mkdir()
+    source = directory / "contas & receitas.xlsx"
+    pd.DataFrame({"Produto": ["A", "B"], "Total": [12.5, 7.5]}).to_excel(source, index=False)
+    output = tmp_path / "resultado.html"
+    script = Path(__file__).resolve().parents[1] / "gerar_relatorio.py"
+
+    result = subprocess.run(
+        [sys.executable, str(script), str(source), "--saida", str(output)],
+        capture_output=True, text=True, encoding="utf-8", timeout=30,
+    )
+
+    assert result.returncode == 0, result.stderr
+    html = output.read_text(encoding="utf-8")
+    assert "Gerado a partir de <b>contas &amp; receitas.xlsx</b>" in html
+    assert "pasta-privada-do-exemplo" not in html
+    assert "vendas_exemplo.xlsx" not in html
