@@ -141,3 +141,24 @@ def test_cli_report_identifies_the_selected_workbook_without_its_directory(tmp_p
     assert "Gerado a partir de <b>contas &amp; receitas.xlsx</b>" in html
     assert "pasta-privada-do-exemplo" not in html
     assert "vendas_exemplo.xlsx" not in html
+
+
+def test_spreadsheet_dates_keep_brazilian_iso_and_native_calendar_months(tmp_path):
+    from datetime import datetime
+    from gerar_relatorio import carregar_dados
+
+    source = tmp_path / "meses.xlsx"
+    pd.DataFrame({
+        "Data": ["04/05/2026", "2026-04-05", datetime(2026, 5, 7),
+                 "31/02/2026", 12345, "2026-06-01T00:15:00+03:00"],
+        "Produto": ["A"] * 6,
+        "Total": [10, 20, 30, 40, 50, 60],
+    }).to_excel(source, index=False)
+
+    result = carregar_dados(source, 0)
+    assert result["Data"].dt.strftime("%Y-%m-%d").fillna("").tolist() == [
+        "2026-05-04", "2026-04-05", "2026-05-07", "", "", "2026-06-01",
+    ]
+    by_month = result.groupby(pd.Grouper(key="Data", freq="MS"))["Total"].sum()
+    assert by_month.tolist() == [20, 40, 60]
+    assert result["Total"].sum() == 210
