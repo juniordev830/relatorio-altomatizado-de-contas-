@@ -64,6 +64,8 @@ O comando informa quantas linhas válidas e categorias foram identificadas. Não
 
 Os nomes das colunas esperadas estão configurados no início de `gerar_relatorio.py`. Ajuste `COLUNA_DATA`, `COLUNA_CATEGORIA` e `COLUNA_VALOR` para corresponder ao cabeçalho do seu arquivo.
 
+O gráfico mensal aceita células de data do Excel, texto brasileiro `DD/MM/AAAA` e datas ISO `AAAA-MM-DD` (com ou sem horário). Usa a data de calendário escrita, sem mudar o dia por causa de fuso. Datas inválidas, ausentes ou números sem formato de data ficam fora do gráfico mensal; seus valores válidos continuam nos totais gerais.
+
 Confira se a planilha contém os dados esperados antes de gerar o relatório. O script valida entradas e informa problemas de leitura para evitar produzir um relatório incompleto silenciosamente.
 
 ## Estrutura
@@ -80,7 +82,6 @@ Confira se a planilha contém os dados esperados antes de gerar o relatório. O 
 
 ## Limitações e melhorias futuras
 
-- Adicionar testes automatizados para arquivos válidos e inválidos.
 - Permitir configurar as colunas por argumentos de linha de comando.
 - Adicionar mensagens de validação mais detalhadas e exportação em outros formatos.
 

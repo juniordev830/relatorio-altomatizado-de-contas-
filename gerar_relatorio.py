@@ -4,7 +4,7 @@ Automação: gera um relatório em HTML (com gráficos) a partir de uma planilha
 COMO USAR
 ---------
 1. Instale as dependências (uma vez só):
-   pip install pandas openpyxl matplotlib --break-system-packages
+   python -m pip install -r requirements.txt  # em um ambiente virtual
 
 2. Ajuste as configurações na seção "CONFIGURAÇÕES" abaixo:
    - ARQUIVO_ENTRADA: caminho do seu .xlsx
@@ -25,7 +25,8 @@ import matplotlib
 matplotlib.use("Agg")  # não precisa de interface gráfica
 import matplotlib.pyplot as plt
 from pathlib import Path
-from datetime import datetime
+from re import fullmatch
+from datetime import date, datetime
 from zipfile import BadZipFile
 import base64
 from io import BytesIO
@@ -43,6 +44,26 @@ COLUNA_VALOR = "Total"                    # coluna numérica a somar/analisar
 
 ARQUIVO_SAIDA = "relatorio.html"
 # ============================================================
+
+
+def _data_calendario(valor):
+    """Valida texto brasileiro/ISO ou uma data nativa, sem inferir época numérica."""
+    try:
+        if isinstance(valor, str):
+            texto = valor.strip()
+            if fullmatch(r"[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}", texto):
+                valor = datetime.strptime(texto, "%d/%m/%Y")
+            elif fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[T ].+)?", texto):
+                iso = texto[:-1] + "+00:00" if texto.endswith("Z") else texto
+                valor = datetime.fromisoformat(iso)
+            else:
+                return pd.NaT
+        if not isinstance(valor, date) or pd.isna(valor):
+            return pd.NaT
+        # Agrupamento mensal usa a data escrita na planilha, não a data em UTC.
+        return datetime(valor.year, valor.month, valor.day)
+    except (ValueError, OverflowError):
+        return pd.NaT
 
 
 def carregar_dados(caminho: str, aba) -> pd.DataFrame:
@@ -65,7 +86,7 @@ def carregar_dados(caminho: str, aba) -> pd.DataFrame:
 
     # converte a coluna de data, se existir
     if COLUNA_DATA and COLUNA_DATA in df.columns:
-        df[COLUNA_DATA] = pd.to_datetime(df[COLUNA_DATA], errors="coerce")
+        df[COLUNA_DATA] = pd.to_datetime(df[COLUNA_DATA].map(_data_calendario), errors="coerce")
 
     return df
 
