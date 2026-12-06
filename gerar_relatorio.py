@@ -77,6 +77,7 @@ def carregar_dados(caminho: str, aba) -> pd.DataFrame:
 
     # remove linhas totalmente vazias
     df = df.dropna(how="all")
+    linhas_preenchidas = len(df)
     df[COLUNA_VALOR] = pd.to_numeric(df[COLUNA_VALOR], errors="coerce")
     df = df.dropna(subset=[COLUNA_CATEGORIA, COLUNA_VALOR])
     # Exclude +/- infinity: these values survive dropna and corrupt totals/charts.
@@ -88,7 +89,20 @@ def carregar_dados(caminho: str, aba) -> pd.DataFrame:
     if COLUNA_DATA and COLUNA_DATA in df.columns:
         df[COLUNA_DATA] = pd.to_datetime(df[COLUNA_DATA].map(_data_calendario), errors="coerce")
 
+    df.attrs["linhas_descartadas"] = linhas_preenchidas - len(df)
     return df
+
+
+def avisos_importacao(df: pd.DataFrame) -> list[str]:
+    avisos = []
+    descartadas = df.attrs.get("linhas_descartadas", 0)
+    if descartadas:
+        avisos.append(f"Linhas descartadas dos totais: {descartadas}.")
+    if COLUNA_DATA and COLUNA_DATA in df.columns:
+        sem_data = df[COLUNA_DATA].isna().sum()
+        if sem_data:
+            avisos.append(f"Registros incluídos nos totais, mas sem mês no gráfico: {sem_data}.")
+    return avisos
 
 
 def fig_para_base64(fig) -> str:
@@ -182,6 +196,12 @@ def montar_html(df: pd.DataFrame, imgs: dict, *, nome_planilha: str = ARQUIVO_EN
             </div>
             """
 
+    avisos = avisos_importacao(df)
+    bloco_avisos = ""
+    if avisos:
+        itens = "".join(f"<li>{escape(aviso)}</li>" for aviso in avisos)
+        bloco_avisos = f"<section><h2>Cobertura da importação</h2><ul>{itens}</ul></section>"
+
     html = f"""<!DOCTYPE html>
 <html lang="pt-br">
 <head>
@@ -214,6 +234,8 @@ def montar_html(df: pd.DataFrame, imgs: dict, *, nome_planilha: str = ARQUIVO_EN
         <div class="card"><div class="valor">{qtd_registros}</div><div class="label">Registros</div></div>
         <div class="card"><div class="valor">{escape(str(top_categoria))}</div><div class="label">Top {escape(COLUNA_CATEGORIA)}</div></div>
     </div>
+
+    {bloco_avisos}
 
     {blocos_grafico}
 
@@ -265,6 +287,8 @@ def main():
     except (ValueError, OSError, BadZipFile) as error:
         parser.error(str(error))
     print(f"{len(df)} linhas carregadas.")
+    for aviso in avisos_importacao(df):
+        print(aviso)
     if args.validar:
         print(f"Planilha válida: {len(df)} registros e {df[COLUNA_CATEGORIA].nunique()} categorias.")
         return
