@@ -206,17 +206,21 @@ def montar_html(df: pd.DataFrame, imgs: dict, *, nome_planilha: str = ARQUIVO_EN
 <html lang="pt-br">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Relatório de Dados</title>
 <style>
-    body {{ font-family: Arial, sans-serif; margin: 40px; color: #222; background: #f7f7f9; }}
+    * {{ box-sizing: border-box; }}
+    body {{ font-family: Arial, sans-serif; max-width: 76rem; margin: auto; padding: clamp(16px, 4vw, 40px); color: #222; background: #f7f7f9; }}
     h1 {{ color: #2c3e50; }}
     h2 {{ color: #34495e; margin-top: 30px; }}
     .cards {{ display: flex; gap: 20px; margin: 20px 0 40px 0; flex-wrap: wrap; }}
-    .card {{ background: white; border-radius: 10px; padding: 20px 25px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); min-width: 160px; }}
-    .card .valor {{ font-size: 24px; font-weight: bold; color: #4C72B0; }}
+    .card {{ background: white; border-radius: 10px; padding: 20px 25px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); min-width: min(160px, 100%); max-width: 100%; }}
+    .card .valor {{ font-size: 24px; font-weight: bold; color: #4C72B0; overflow-wrap: anywhere; }}
     .card .label {{ font-size: 13px; color: #777; margin-top: 4px; }}
     .grafico {{ background: white; border-radius: 10px; padding: 20px; margin-bottom: 25px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }}
-    .grafico img {{ max-width: 100%; }}
+    .grafico img {{ display: block; max-width: 100%; height: auto; }}
+    .table-scroll {{ max-width: 100%; overflow-x: auto; }}
+    .table-scroll:focus-visible {{ outline: 2px solid #285b83; outline-offset: 2px; }}
     table.tabela {{ border-collapse: collapse; width: 100%; background: white; }}
     table.tabela th, table.tabela td {{ border: 1px solid #ddd; padding: 8px 12px; text-align: right; }}
     table.tabela th {{ background: #4C72B0; color: white; }}
@@ -239,8 +243,8 @@ def montar_html(df: pd.DataFrame, imgs: dict, *, nome_planilha: str = ARQUIVO_EN
 
     {blocos_grafico}
 
-    <h2>Tabela resumo por {COLUNA_CATEGORIA}</h2>
-    {tabela_resumo}
+    <h2 id="titulo-tabela">Tabela resumo por {escape(COLUNA_CATEGORIA)}</h2>
+    <div class="table-scroll" role="region" aria-labelledby="titulo-tabela" tabindex="0">{tabela_resumo}</div>
 
     <footer>Relatório gerado automaticamente via script Python.</footer>
 </body>
