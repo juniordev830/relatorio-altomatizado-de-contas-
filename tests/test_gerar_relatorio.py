@@ -162,3 +162,13 @@ def test_spreadsheet_dates_keep_brazilian_iso_and_native_calendar_months(tmp_pat
     by_month = result.groupby(pd.Grouper(key="Data", freq="MS"))["Total"].sum()
     assert by_month.tolist() == [20, 40, 60]
     assert result["Total"].sum() == 210
+
+
+def test_report_labels_the_scrollable_summary_for_mobile_and_keyboard():
+    frame = pd.DataFrame({"Produto": ["Uma categoria"], "Total": [12.5]})
+    html = montar_html(frame, {})
+
+    assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in html
+    assert '<h2 id="titulo-tabela">Tabela resumo por Produto</h2>' in html
+    assert '<div class="table-scroll" role="region" aria-labelledby="titulo-tabela" tabindex="0">' in html
+    assert '<table border="1" class="dataframe tabela">' in html
