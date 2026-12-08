@@ -86,3 +86,39 @@ def test_disabled_dates_do_not_warn_about_missing_column(monkeypatch):
     monkeypatch.setattr(gerar_relatorio, "COLUNA_DATA", None)
     frame = pd.DataFrame({"Produto": ["Categoria fictícia"], "Total": [10]})
     assert gerar_relatorio.avisos_importacao(frame) == []
+
+
+def test_cli_treats_blank_category_like_an_empty_cell_and_recovers_after_edit(tmp_path):
+    workbook = Workbook()
+    sheet = workbook.active
+    for row in [
+        ["Produto", "Total", "Data"],
+        ["Categoria fictícia A", 20, "13/12/2026"],
+        [" \t\u00a0", 90, "05/12/2026"],
+        [None, 40, "05/12/2026"],
+    ]:
+        sheet.append(row)
+
+    source = tmp_path / "categorias-ficticias.xlsx"
+    report = tmp_path / "relatorio.html"
+    script = Path(__file__).resolve().parents[1] / "gerar_relatorio.py"
+    command = [sys.executable, str(script), str(source), "--saida", str(report)]
+
+    for replacement, records, discarded, total in [
+        (" \t\u00a0", 1, 2, "20.00"),
+        ("Categoria fictícia B", 2, 1, "110.00"),
+    ]:
+        sheet["A3"] = replacement
+        workbook.save(source)
+        original = source.read_bytes()
+        options = dict(check=True, capture_output=True, encoding="utf-8", timeout=30)
+        validation = subprocess.run([*command, "--validar"], **options)
+        note = f"Linhas descartadas dos totais: {discarded}."
+        assert note in validation.stdout
+        assert f"Planilha válida: {records} registros e {records} categorias." in validation.stdout
+        subprocess.run(command, **options)
+        html = report.read_text(encoding="utf-8")
+        assert note in html
+        assert f'<div class="valor">{total}</div>' in html
+        assert ("Categoria fictícia B" in html) == (records == 2)
+        assert source.read_bytes() == original

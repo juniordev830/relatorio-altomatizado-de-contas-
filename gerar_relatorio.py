@@ -80,6 +80,11 @@ def carregar_dados(caminho: str, aba) -> pd.DataFrame:
     linhas_preenchidas = len(df)
     df[COLUNA_VALOR] = pd.to_numeric(df[COLUNA_VALOR], errors="coerce")
     df = df.dropna(subset=[COLUNA_CATEGORIA, COLUNA_VALOR])
+    # A category made only of whitespace is missing, but keep real labels intact.
+    categorias_em_branco = df[COLUNA_CATEGORIA].map(
+        lambda valor: isinstance(valor, str) and not valor.strip()
+    )
+    df = df.loc[~categorias_em_branco]
     # Exclude +/- infinity: these values survive dropna and corrupt totals/charts.
     df = df[df[COLUNA_VALOR].map(math.isfinite)]
     if df.empty:
