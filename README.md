@@ -58,7 +58,7 @@ Para conferir as colunas e os dados válidos antes de gerar arquivos:
 python gerar_relatorio.py vendas_exemplo.xlsx --validar
 ```
 
-O comando informa quantas linhas válidas e categorias foram identificadas. Não gera gráficos nem arquivo HTML. A validação e o HTML avisam quantas linhas preenchidas foram descartadas dos totais. Também indicam quantos registros estão nos totais, mas ficaram fora do gráfico mensal por não terem data válida.
+O comando informa quantas linhas válidas e categorias foram identificadas. Não gera gráficos nem arquivo HTML. A validação e o HTML avisam quantas linhas preenchidas foram descartadas dos totais. Também indicam quantos registros estão nos totais, mas ficaram fora do gráfico mensal por não terem data válida. Se a coluna de data configurada estiver ausente, o aviso identifica a coluna e informa quantos registros entram apenas nos totais. A data continua opcional.
 
 ## Configuração das colunas
 

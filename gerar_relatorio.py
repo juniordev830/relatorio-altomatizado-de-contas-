@@ -98,10 +98,16 @@ def avisos_importacao(df: pd.DataFrame) -> list[str]:
     descartadas = df.attrs.get("linhas_descartadas", 0)
     if descartadas:
         avisos.append(f"Linhas descartadas dos totais: {descartadas}.")
-    if COLUNA_DATA and COLUNA_DATA in df.columns:
-        sem_data = df[COLUNA_DATA].isna().sum()
-        if sem_data:
-            avisos.append(f"Registros incluídos nos totais, mas sem mês no gráfico: {sem_data}.")
+    if COLUNA_DATA:
+        if COLUNA_DATA not in df.columns:
+            avisos.append(
+                f"Coluna de data ausente ({COLUNA_DATA}): "
+                f"{len(df)} registros nos totais, mas sem gráfico mensal."
+            )
+        else:
+            sem_data = df[COLUNA_DATA].isna().sum()
+            if sem_data:
+                avisos.append(f"Registros incluídos nos totais, mas sem mês no gráfico: {sem_data}.")
     return avisos
 
 
