@@ -60,6 +60,15 @@ python gerar_relatorio.py vendas_exemplo.xlsx --validar
 
 O comando informa quantas linhas válidas e categorias foram identificadas. Não gera gráficos nem arquivo HTML. A validação e o HTML avisam quantas linhas preenchidas foram descartadas dos totais. Também indicam quantos registros estão nos totais, mas ficaram fora do gráfico mensal por não terem data válida. Se a coluna de data configurada estiver ausente, o aviso identifica a coluna e informa quantos registros entram apenas nos totais. A data continua opcional.
 
+Para usar a checagem em scripts, execute
+`python gerar_relatorio.py vendas_exemplo.xlsx --validar-json`. A saída
+contém apenas um objeto JSON com `registros_validos`, `categorias`,
+`linhas_descartadas`, `coluna_data_presente` e `registros_sem_mes`,
+sem nomes de categorias, valores da planilha ou caminho do arquivo.
+Se a análise de datas estiver desativada, os dois últimos campos são
+`null`. Em caso de erro, a mensagem vai para stderr e o código de
+saída é 2. A validação não cria nem substitui relatórios.
+
 ## Configuração das colunas
 
 Os nomes das colunas esperadas estão configurados no início de `gerar_relatorio.py`. Ajuste `COLUNA_DATA`, `COLUNA_CATEGORIA` e `COLUNA_VALOR` para corresponder ao cabeçalho do seu arquivo.

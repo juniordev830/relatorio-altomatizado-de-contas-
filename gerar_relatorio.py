@@ -17,6 +17,7 @@ O script gera "relatorio.html" na mesma pasta, com resumo estatístico e gráfic
 """
 
 import math
+import json
 import pandas as pd
 import argparse
 import os
@@ -98,21 +99,33 @@ def carregar_dados(caminho: str, aba) -> pd.DataFrame:
     return df
 
 
+def resumo_importacao(df: pd.DataFrame) -> dict:
+    tem_data = COLUNA_DATA in df.columns if COLUNA_DATA else None
+    sem_mes = int(df[COLUNA_DATA].isna().sum()) if tem_data else len(df)
+    return {
+        "registros_validos": len(df),
+        "categorias": int(df[COLUNA_CATEGORIA].nunique()),
+        "linhas_descartadas": int(df.attrs.get("linhas_descartadas", 0)),
+        "coluna_data_presente": tem_data,
+        "registros_sem_mes": sem_mes if tem_data is not None else None,
+    }
+
+
 def avisos_importacao(df: pd.DataFrame) -> list[str]:
+    resumo = resumo_importacao(df)
     avisos = []
-    descartadas = df.attrs.get("linhas_descartadas", 0)
+    descartadas = resumo["linhas_descartadas"]
     if descartadas:
         avisos.append(f"Linhas descartadas dos totais: {descartadas}.")
-    if COLUNA_DATA:
-        if COLUNA_DATA not in df.columns:
-            avisos.append(
-                f"Coluna de data ausente ({COLUNA_DATA}): "
-                f"{len(df)} registros nos totais, mas sem gráfico mensal."
-            )
-        else:
-            sem_data = df[COLUNA_DATA].isna().sum()
-            if sem_data:
-                avisos.append(f"Registros incluídos nos totais, mas sem mês no gráfico: {sem_data}.")
+    if resumo["coluna_data_presente"] is False:
+        avisos.append(
+            f"Coluna de data ausente ({COLUNA_DATA}): "
+            f"{len(df)} registros nos totais, mas sem gráfico mensal."
+        )
+    elif resumo["registros_sem_mes"]:
+        avisos.append(
+            f"Registros incluídos nos totais, mas sem mês no gráfico: {resumo['registros_sem_mes']}."
+        )
     return avisos
 
 
@@ -286,7 +299,9 @@ def main():
     parser.add_argument("arquivo", nargs="?", default=ARQUIVO_ENTRADA, help="Caminho do arquivo .xlsx")
     parser.add_argument("--aba", type=parse_aba, default=ABA, help="Índice (0-based) ou nome da aba")
     parser.add_argument("--saida", default=ARQUIVO_SAIDA, help="Caminho do HTML gerado")
-    parser.add_argument("--validar", action="store_true", help="Valida a planilha sem gerar gráficos ou HTML")
+    validacao = parser.add_mutually_exclusive_group()
+    validacao.add_argument("--validar", action="store_true", help="Valida a planilha sem gerar gráficos ou HTML")
+    validacao.add_argument("--validar-json", action="store_true", help="Valida a planilha e imprime somente contagens em JSON")
     args = parser.parse_args()
 
     caminho = Path(args.arquivo)
@@ -295,12 +310,16 @@ def main():
         parser.error(f"Arquivo não encontrado: {caminho}")
 
     try:
-        if not args.validar and saida.exists() and saida.samefile(caminho):
+        if not (args.validar or args.validar_json) and saida.exists() and saida.samefile(caminho):
             parser.error("O arquivo de saída deve ser diferente da planilha de entrada.")
-        print(f"Lendo {caminho} ...")
+        if not args.validar_json:
+            print(f"Lendo {caminho} ...")
         df = carregar_dados(str(caminho), args.aba)
     except (ValueError, OSError, BadZipFile) as error:
         parser.error(str(error))
+    if args.validar_json:
+        print(json.dumps(resumo_importacao(df)))
+        return
     print(f"{len(df)} linhas carregadas.")
     for aviso in avisos_importacao(df):
         print(aviso)
