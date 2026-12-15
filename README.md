@@ -40,15 +40,19 @@ python -m pip install -r requirements.txt
 
 ## Gerar um relatório
 
-Com a planilha de exemplo:
+Com a planilha de exemplo, grave a primeira saída com outro nome para
+preservar o `relatorio.html` que já vem no repositório:
 
 ```bash
-python gerar_relatorio.py vendas_exemplo.xlsx --saida relatorio.html
+python gerar_relatorio.py vendas_exemplo.xlsx --aba 0 --saida relatorio-demo.html
 ```
 
 A saída HTML é gravada em um arquivo temporário no mesmo diretório e substitui o relatório anterior somente após a gravação completa. Se a gravação falhar, o relatório anterior é preservado.
 
-Abra o arquivo `relatorio.html` gerado no navegador. Para usar outra planilha, passe o caminho do arquivo como primeiro argumento. O relatório identifica a planilha selecionada pelo nome do arquivo, sem incluir seu diretório.
+Abra `relatorio-demo.html` no navegador. A planilha demonstrativa tem 180
+registros válidos em seis categorias. Para usar outra planilha, passe o
+caminho do arquivo como primeiro argumento. Use `--aba 0` para a primeira
+aba, `--aba 1` para a segunda, ou passe o nome da aba entre aspas. O relatório identifica a planilha selecionada pelo nome do arquivo, sem incluir seu diretório.
 
 ## Validar uma planilha sem gerar relatório
 
@@ -97,6 +101,15 @@ Confira se a planilha contém os dados esperados antes de gerar o relatório. O 
 O arquivo de exemplo contém dados demonstrativos; substitua-o por dados autorizados e evite publicar informações financeiras pessoais ou confidenciais.
 
 ## Validação e manutenção
+
+Após instalar as dependências do projeto, rode os testes na raiz:
+
+```bash
+python -m pip install pytest
+python -m pytest -q
+```
+
+O GitHub Actions verifica a suíte em Python 3.11.
 
 Para revisar alterações neste projeto, consulte o [guia técnico de validação](docs/GUIA_DE_VALIDACAO.md), com comandos, cenários de regressão e próximos incrementos.
 
