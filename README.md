@@ -4,6 +4,35 @@
 
 Aplicação Python que gera um relatório HTML com indicadores, gráficos e uma tabela-resumo a partir de uma planilha Excel (.xlsx).
 
+## Mapa de arquitetura
+
+<!-- mapa-arquitetura: referencia-2026-12-17 -->
+
+A planilha é lida sem ser alterada. O HTML final só substitui a saída anterior depois de ser escrito por completo. As etapas indicadas pertencem ao mesmo módulo Python.
+
+```mermaid
+flowchart TD
+  subgraph APP["Componentes do projeto"]
+    X("Planilha de demonstração<br/>vendas_exemplo.xlsx")
+    I("Entrada e diagnóstico<br/>gerar_relatorio.py · main")
+    R("Leitura e validação das linhas<br/>gerar_relatorio.py · carregar_dados")
+    G("Gráficos embutidos<br/>gerar_relatorio.py · fig_para_base64")
+    H("Indicadores e tabela HTML<br/>gerar_relatorio.py · montar_html")
+    S("Gravação do relatório<br/>gerar_relatorio.py · salvar_relatorio")
+    X -->|"fornece os dados de exemplo"| I
+    I -->|"lê e normaliza as colunas"| R
+    R -->|"fornece dados aos gráficos"| G
+    R -->|"fornece linhas e indicadores"| H
+    G -->|"incorpora imagens"| H
+    H -->|"entrega o HTML completo"| S
+  end
+  classDef card fill:#f1f3ff,stroke:#8b80ad,color:#222440;
+  class X,I,R,G,H,S card;
+  style APP fill:#e4e8fb,stroke:#9b8cba,color:#232642;
+```
+
+Código e dados: [`vendas_exemplo.xlsx`](vendas_exemplo.xlsx) · [`gerar_relatorio.py`](gerar_relatorio.py).
+
 ## Funcionalidades
 
 - Lê dados de uma planilha de entrada.
