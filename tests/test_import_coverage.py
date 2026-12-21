@@ -122,3 +122,29 @@ def test_cli_treats_blank_category_like_an_empty_cell_and_recovers_after_edit(tm
         assert f'<div class="valor">{total}</div>' in html
         assert ("Categoria fictícia B" in html) == (records == 2)
         assert source.read_bytes() == original
+
+
+def test_excel_booleans_are_not_amounts(tmp_path):
+    import json
+
+    workbook = Workbook()
+    sheet = workbook.active
+    for row in [["Produto", "Total"], ["Booleano A", True], ["Booleano B", False],
+                ["Valor válido", 20], ["Zero válido", 0], ["Texto numérico", "2.50"]]:
+        sheet.append(row)
+    source = tmp_path / "valores-ficticios.xlsx"
+    workbook.save(source)
+    original = source.read_bytes()
+    script = Path(__file__).resolve().parents[1] / "gerar_relatorio.py"
+    report = tmp_path / "relatorio.html"
+    command = [sys.executable, str(script), str(source), "--saida", str(report)]
+    validation = subprocess.run([*command, "--validar-json"], check=True,
+                                capture_output=True, encoding="utf-8", timeout=30)
+    summary = json.loads(validation.stdout)
+    assert summary["registros_validos"] == 3
+    assert summary["linhas_descartadas"] == 2
+    subprocess.run(command, check=True, capture_output=True, encoding="utf-8", timeout=30)
+    html = report.read_text(encoding="utf-8")
+    assert '<div class="valor">22.50</div>' in html
+    assert "Booleano A" not in html and "Booleano B" not in html
+    assert source.read_bytes() == original
