@@ -93,6 +93,10 @@ python gerar_relatorio.py vendas_exemplo.xlsx --validar
 
 O comando informa quantas linhas válidas e categorias foram identificadas. Não gera gráficos nem arquivo HTML. A validação e o HTML avisam quantas linhas preenchidas foram descartadas dos totais. Também indicam quantos registros estão nos totais, mas ficaram fora do gráfico mensal por não terem data válida. Se a coluna de data configurada estiver ausente, o aviso identifica a coluna e informa quantos registros entram apenas nos totais. A data continua opcional.
 
+Na coluna de valores, células booleanas do Excel (VERDADEIRO/FALSO) são
+descartadas, não convertidas em 1 ou 0. Valores numéricos iguais a zero
+continuam válidos.
+
 Para usar a checagem em scripts, execute
 `python gerar_relatorio.py vendas_exemplo.xlsx --validar-json`. A saída
 contém apenas um objeto JSON com `registros_validos`, `categorias`,

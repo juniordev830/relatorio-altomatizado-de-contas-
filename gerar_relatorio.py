@@ -69,7 +69,11 @@ def _data_calendario(valor):
 
 def carregar_dados(caminho: str, aba) -> pd.DataFrame:
     """Lê a planilha e faz limpeza básica."""
-    df = pd.read_excel(caminho, sheet_name=aba)
+    # Keep Excel flags distinct from numeric 0/1 before pandas infers types.
+    df = pd.read_excel(
+        caminho, sheet_name=aba,
+        converters={COLUNA_VALOR: lambda valor: str(valor) if isinstance(valor, bool) else valor},
+    )
 
     required = [column for column in (COLUNA_CATEGORIA, COLUNA_VALOR) if column]
     missing = [column for column in required if column not in df.columns]
