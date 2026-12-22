@@ -2,7 +2,7 @@
 
 ## Objetivo e fluxo
 
-Relatório local de despesas a partir de Excel. A CLI lê a planilha, consolida os valores por data e categoria e incorpora os gráficos ao HTML. Em gerar_relatorio.py, acompanhe carregar_dados, parse_aba e montar_html.
+Relatório local de despesas a partir de Excel. A CLI lê a planilha, consolida os valores por data e categoria e incorpora os gráficos ao HTML. A CLI e a consolidação estão em `gerar_relatorio.py`; as barras, a linha mensal e o gráfico circular são desenhados em `graficos_svg.py` com a biblioteca padrão.
 
 **Tecnologias identificadas** · Python.
 
@@ -12,7 +12,7 @@ Relatório local de despesas a partir de Excel. A CLI lê a planilha, consolida 
 
 | Caminho | Papel de leitura | Símbolos selecionados |
 | --- | --- | --- |
-| [gerar_relatorio.py](../gerar_relatorio.py) | Implementação | `carregar_dados`, `fig_para_base64`, `grafico_por_categoria`, `grafico_temporal`, `grafico_pizza`, `parse_aba`, `montar_html`, `main` |
+| [gerar_relatorio.py](../gerar_relatorio.py) | Implementação | `carregar_dados`, `grafico_por_categoria`, `grafico_temporal`, `grafico_pizza`, `parse_aba`, `montar_html`, `main` |
 | [relatorio.html](../relatorio.html) | Marcação ou estilos da interface | — |
 
 ## Configuração e referências

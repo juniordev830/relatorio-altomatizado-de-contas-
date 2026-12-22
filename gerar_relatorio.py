@@ -22,15 +22,11 @@ import pandas as pd
 import argparse
 import os
 from html import escape
-import matplotlib
-matplotlib.use("Agg")  # não precisa de interface gráfica
-import matplotlib.pyplot as plt
+from graficos_svg import barras, linha, participacao
 from pathlib import Path
 from re import fullmatch
 from datetime import date, datetime
 from zipfile import BadZipFile
-import base64
-from io import BytesIO
 from tempfile import NamedTemporaryFile
 
 # ============================================================
@@ -133,61 +129,26 @@ def avisos_importacao(df: pd.DataFrame) -> list[str]:
     return avisos
 
 
-def fig_para_base64(fig) -> str:
-    """Converte uma figura matplotlib em string base64 para embutir no HTML."""
-    buf = BytesIO()
-    fig.savefig(buf, format="png", bbox_inches="tight", dpi=110)
-    plt.close(fig)
-    buf.seek(0)
-    return base64.b64encode(buf.read()).decode("utf-8")
+def _totais_por_categoria(df):
+    return df.groupby(COLUNA_CATEGORIA)[COLUNA_VALOR].sum().sort_values(ascending=False)
 
 
 def grafico_por_categoria(df: pd.DataFrame) -> str:
     """Gráfico de barras: soma do valor por categoria."""
-    resumo = df.groupby(COLUNA_CATEGORIA)[COLUNA_VALOR].sum().sort_values(ascending=False)
-
-    fig, ax = plt.subplots(figsize=(8, 4.5))
-    resumo.plot(kind="bar", ax=ax, color="#4C72B0")
-    ax.set_title(f"{COLUNA_VALOR} total por {COLUNA_CATEGORIA}")
-    ax.set_ylabel(COLUNA_VALOR)
-    ax.set_xlabel(COLUNA_CATEGORIA)
-    plt.xticks(rotation=45, ha="right")
-    plt.tight_layout()
-    return fig_para_base64(fig)
+    return barras(_totais_por_categoria(df).items())
 
 
 def grafico_temporal(df: pd.DataFrame) -> str | None:
-    """Gráfico de linha: evolução do valor ao longo do tempo (se houver coluna de data)."""
-    if not COLUNA_DATA or COLUNA_DATA not in df.columns:
-        return None
-
-    if df[COLUNA_DATA].notna().sum() == 0:
+    """Gráfico de linha: evolução do valor ao longo do tempo."""
+    if not COLUNA_DATA or COLUNA_DATA not in df.columns or not df[COLUNA_DATA].notna().any():
         return None
     serie = df.groupby(pd.Grouper(key=COLUNA_DATA, freq="MS"))[COLUNA_VALOR].sum()
-
-    fig, ax = plt.subplots(figsize=(8, 4.5))
-    serie.plot(kind="line", marker="o", ax=ax, color="#DD8452")
-    ax.set_title(f"Evolução mensal de {COLUNA_VALOR}")
-    ax.set_ylabel(COLUNA_VALOR)
-    ax.set_xlabel("Período")
-    plt.tight_layout()
-    return fig_para_base64(fig)
+    return linha(serie.items())
 
 
 def grafico_pizza(df: pd.DataFrame) -> str:
-    """Gráfico de pizza: participação percentual por categoria."""
-    resumo = df.groupby(COLUNA_CATEGORIA)[COLUNA_VALOR].sum().sort_values(ascending=False)
-
-    fig, ax = plt.subplots(figsize=(6, 6))
-    if (resumo < 0).any() or resumo.sum() <= 0:
-        ax.text(0.5, 0.5, "Participação indisponível: totais negativos ou soma zero.",
-                ha="center", va="center", wrap=True, transform=ax.transAxes)
-        ax.axis("off")
-    else:
-        ax.pie(resumo, labels=resumo.index, autopct="%1.1f%%", startangle=90)
-    ax.set_title(f"Participação de {COLUNA_VALOR} por {COLUNA_CATEGORIA}")
-    plt.tight_layout()
-    return fig_para_base64(fig)
+    """Gráfico circular: participação percentual por categoria."""
+    return participacao(_totais_por_categoria(df).items())
 
 
 def parse_aba(value: str):
@@ -219,8 +180,8 @@ def montar_html(df: pd.DataFrame, imgs: dict, *, nome_planilha: str = ARQUIVO_EN
         if img_b64:
             blocos_grafico += f"""
             <div class="grafico">
-                <h2>{titulo}</h2>
-                <img src="data:image/png;base64,{img_b64}" alt="{titulo}">
+                <h2>{escape(titulo)}</h2>
+                <img src="data:image/svg+xml;base64,{img_b64}" alt="{escape(titulo, quote=True)}">
             </div>
             """
 
@@ -261,8 +222,8 @@ def montar_html(df: pd.DataFrame, imgs: dict, *, nome_planilha: str = ARQUIVO_EN
     <p>Gerado a partir de <b>{escape(nome_planilha)}</b> em {datetime.now().strftime('%d/%m/%Y %H:%M')}</p>
 
     <div class="cards">
-        <div class="card"><div class="valor">{total:,.2f}</div><div class="label">Total ({COLUNA_VALOR})</div></div>
-        <div class="card"><div class="valor">{media:,.2f}</div><div class="label">Média ({COLUNA_VALOR})</div></div>
+        <div class="card"><div class="valor">{total:,.2f}</div><div class="label">Total ({escape(COLUNA_VALOR)})</div></div>
+        <div class="card"><div class="valor">{media:,.2f}</div><div class="label">Média ({escape(COLUNA_VALOR)})</div></div>
         <div class="card"><div class="valor">{qtd_registros}</div><div class="label">Registros</div></div>
         <div class="card"><div class="valor">{escape(str(top_categoria))}</div><div class="label">Top {escape(COLUNA_CATEGORIA)}</div></div>
     </div>
