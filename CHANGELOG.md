@@ -1,5 +1,10 @@
 # Histórico
 
+## Não lançado
+
+- Evita expor caminhos e nomes de abas nos erros previstos de validação JSON.
+- Rejeita entradas que não sejam arquivos regulares antes da leitura.
+
 ## 0.1.1
 
 - Usa soma compensada em indicadores, tabelas e gráficos para preservar resíduos representáveis.

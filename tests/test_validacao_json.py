@@ -54,3 +54,60 @@ def test_validacao_json_rejeita_entrada_invalida_sem_saida_parcial(tmp_path):
     assert result.returncode == 2
     assert result.stdout == ""
     assert "Colunas obrigatórias ausentes" in result.stderr
+
+
+@pytest.mark.parametrize("caso", ["arquivo", "aba"])
+def test_validacao_json_nao_expoe_caminho_ou_nome_de_aba_em_erros(tmp_path, caso):
+    source = tmp_path / "nome-confidencial-ficticio.xlsx"
+    workbook = Workbook()
+    workbook.active.append(["Produto", "Total"])
+    workbook.active.append(["Item fictício", 10])
+    workbook.save(source)
+    original = source.read_bytes()
+    report = tmp_path / "relatorio.html"
+    report.write_bytes(b"relatorio anterior")
+
+    filename, extra = (
+        (tmp_path / "inexistente-confidencial-ficticio.xlsx", [])
+        if caso == "arquivo" else (source, ["--aba", "aba-confidencial-ficticia"])
+    )
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), str(filename), "--saida", str(report),
+         "--validar-json", *extra],
+        capture_output=True, encoding="utf-8", timeout=30,
+    )
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "confidencial" not in result.stderr
+    assert str(tmp_path) not in result.stderr
+    assert "Traceback" not in result.stderr
+    assert report.read_bytes() == b"relatorio anterior"
+    assert source.read_bytes() == original
+
+
+def test_validacao_json_recusa_diretorio_sem_expor_caminho(tmp_path):
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), str(tmp_path), "--validar-json"],
+        capture_output=True, encoding="utf-8", timeout=30,
+    )
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert str(tmp_path) not in result.stderr
+    assert "arquivo regular" in result.stderr
+
+
+def test_validacao_json_recusa_fifo_sem_bloquear(tmp_path):
+    import os
+
+    if not hasattr(os, "mkfifo"):
+        pytest.skip("FIFO indisponível neste sistema")
+    source = tmp_path / "fifo-confidencial-ficticio.xlsx"
+    os.mkfifo(source)
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), str(source), "--validar-json"],
+        capture_output=True, encoding="utf-8", timeout=10,
+    )
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "arquivo regular" in result.stderr
+    assert "confidencial" not in result.stderr
