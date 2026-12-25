@@ -91,6 +91,16 @@ def carregar_dados(caminho: str, aba) -> pd.DataFrame:
     if df.empty:
         raise ValueError("A planilha não possui registros válidos após a limpeza.")
 
+    # Use floating point throughout: pandas otherwise aggregates integer
+    # Excel columns as int64, silently wrapping large totals. Bound absolute
+    # accumulation, including monthly/category subsets and intermediate sums.
+    df = df.copy()
+    df[COLUNA_VALOR] = df[COLUNA_VALOR].astype("float64")
+    try:
+        math.fsum(abs(v) for v in df[COLUNA_VALOR])
+    except OverflowError:
+        raise ValueError("Totais fora do intervalo numérico suportado.") from None
+
     # converte a coluna de data, se existir
     if COLUNA_DATA and COLUNA_DATA in df.columns:
         df[COLUNA_DATA] = pd.to_datetime(df[COLUNA_DATA].map(_data_calendario), errors="coerce")
@@ -171,8 +181,7 @@ def montar_html(df: pd.DataFrame, imgs: dict, *, nome_planilha: str = ARQUIVO_EN
         .agg(["sum", "mean", "count"])
         .rename(columns={"sum": "Total", "mean": "Média", "count": "Registros"})
         .sort_values("Total", ascending=False)
-        .round(2)
-        .to_html(classes="tabela")
+        .to_html(classes="tabela", float_format=lambda value: f"{value:.2f}")
     )
 
     blocos_grafico = ""

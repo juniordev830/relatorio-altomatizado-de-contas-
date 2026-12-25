@@ -24,3 +24,24 @@ Abra o HTML gerado no navegador e confirme que tabelas, valores e gráficos corr
 ## Evolução sugerida
 
 Separar regras de limpeza, agregação e apresentação em módulos testáveis; permitir nomes de colunas parametrizados via CLI; padronizar exemplos sintéticos e aumentar testes de entradas inválidas. Nunca versionar planilhas de clientes ou relatórios com dados pessoais.
+
+## Validação adicional — versão 0.1.1
+
+`python tools/verify_source.py` compara ZIPs e testa a extração com as
+dependências instaladas. Os novos testes usam planilhas fictícias e
+conferem o resultado acima de int64, a recusa de estouro de acumulação
+e a preservação de um relatório anterior e da planilha.
+
+Medição local, Python 3.12, pandas 2.2.3, Linux: mediana de três execuções
+após uma de aquecimento, gerando os três SVGs e HTML com dez categorias
+fictícias. Não inclui abertura Excel, disco ou inicialização do processo.
+
+| Linhas | Tempo (ms) |
+|---:|---:|
+| 10 | 2,949 |
+| 1.000 | 2,974 |
+| 10.000 | 5,091 |
+
+Não é teste de carga ou SLA. A planilha inteira é lida na memória;
+não aceite arquivos não confiáveis ou muito grandes. O pacote não inclui
+dependências e o resultado da instalação depende das versões resolvidas.
