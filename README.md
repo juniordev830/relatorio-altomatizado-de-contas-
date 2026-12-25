@@ -15,7 +15,7 @@ A planilha é lida sem ser alterada. O HTML final só substitui a saída anterio
 flowchart TD
   subgraph APP["Componentes do projeto"]
     X("Planilha de demonstração<br/>vendas_exemplo.xlsx")
-    I("Entrada e diagnóstico<br/>gerar_relatorio.py · main")
+    I("Entrada regular e diagnóstico<br/>gerar_relatorio.py · main")
     R("Leitura e validação numérica das linhas<br/>gerar_relatorio.py · carregar_dados")
     A("Agregação compensada<br/>gerar_relatorio.py · _somar")
     G("Gráficos embutidos<br/>graficos_svg.py")
@@ -107,7 +107,13 @@ contém apenas um objeto JSON com `registros_validos`, `categorias`,
 sem nomes de categorias, valores da planilha ou caminho do arquivo.
 Se a análise de datas estiver desativada, os dois últimos campos são
 `null`. Em caso de erro, a mensagem vai para stderr e o código de
-saída é 2. A validação não cria nem substitui relatórios.
+saída é 2. Os erros previstos de leitura ou seleção de aba neste modo
+usam mensagens genéricas, sem devolver nomes de arquivos, diretórios ou abas;
+as mensagens de validação de colunas e valores permanecem explicativas. A CLI
+rejeita entradas que não sejam arquivos regulares existentes (por exemplo,
+diretórios ou FIFOs) antes da leitura. A validação não cria nem substitui
+relatórios. Não é uma sandbox para planilhas hostis; aceite somente arquivos
+e diretórios confiáveis.
 
 ## Configuração das colunas
 

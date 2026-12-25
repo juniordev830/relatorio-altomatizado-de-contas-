@@ -27,6 +27,8 @@ from pathlib import Path
 from re import fullmatch
 from datetime import date, datetime
 from zipfile import BadZipFile
+from xml.etree.ElementTree import ParseError
+from openpyxl.utils.exceptions import InvalidFileException
 from tempfile import NamedTemporaryFile
 
 # ============================================================
@@ -63,6 +65,10 @@ def _data_calendario(valor):
         return pd.NaT
 
 
+class ErroValidacao(ValueError):
+    """Diagnóstico controlado, sem valores ou caminhos da planilha."""
+
+
 def carregar_dados(caminho: str, aba) -> pd.DataFrame:
     """Lê a planilha e faz limpeza básica."""
     # Keep Excel flags distinct from numeric 0/1 before pandas infers types.
@@ -74,7 +80,7 @@ def carregar_dados(caminho: str, aba) -> pd.DataFrame:
     required = [column for column in (COLUNA_CATEGORIA, COLUNA_VALOR) if column]
     missing = [column for column in required if column not in df.columns]
     if missing:
-        raise ValueError(f"Colunas obrigatórias ausentes: {', '.join(missing)}")
+        raise ErroValidacao(f"Colunas obrigatórias ausentes: {', '.join(missing)}")
 
     # remove linhas totalmente vazias
     df = df.dropna(how="all")
@@ -89,7 +95,7 @@ def carregar_dados(caminho: str, aba) -> pd.DataFrame:
     # Exclude +/- infinity: these values survive dropna and corrupt totals/charts.
     df = df[df[COLUNA_VALOR].map(math.isfinite)]
     if df.empty:
-        raise ValueError("A planilha não possui registros válidos após a limpeza.")
+        raise ErroValidacao("A planilha não possui registros válidos após a limpeza.")
 
     # Use floating point throughout: pandas otherwise aggregates integer
     # Excel columns as int64, silently wrapping large totals. Bound absolute
@@ -99,7 +105,7 @@ def carregar_dados(caminho: str, aba) -> pd.DataFrame:
     try:
         math.fsum(abs(v) for v in df[COLUNA_VALOR])
     except OverflowError:
-        raise ValueError("Totais fora do intervalo numérico suportado.") from None
+        raise ErroValidacao("Totais fora do intervalo numérico suportado.") from None
 
     # converte a coluna de data, se existir
     if COLUNA_DATA and COLUNA_DATA in df.columns:
@@ -286,16 +292,22 @@ def main():
 
     caminho = Path(args.arquivo)
     saida = Path(args.saida)
-    if not caminho.exists():
-        parser.error(f"Arquivo não encontrado: {caminho}")
-
     try:
+        if not caminho.is_file():
+            parser.error("A entrada deve ser um arquivo regular existente.")
+
         if not (args.validar or args.validar_json) and saida.exists() and saida.samefile(caminho):
             parser.error("O arquivo de saída deve ser diferente da planilha de entrada.")
         if not args.validar_json:
             print(f"Lendo {caminho} ...")
         df = carregar_dados(str(caminho), args.aba)
-    except (ValueError, OSError, BadZipFile) as error:
+    except ErroValidacao as error:
+        parser.error(str(error))
+    except (ValueError, OSError, BadZipFile, InvalidFileException,
+            ParseError, KeyError, IndexError, EOFError) as error:
+        # Bibliotecas podem incluir nome da aba, caminho e dados internos em erros.
+        if args.validar_json:
+            parser.error("Não foi possível ler a planilha ou selecionar a aba.")
         parser.error(str(error))
     if args.validar_json:
         print(json.dumps(resumo_importacao(df)))
