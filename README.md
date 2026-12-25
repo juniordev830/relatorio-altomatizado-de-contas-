@@ -17,18 +17,20 @@ flowchart TD
     X("Planilha de demonstração<br/>vendas_exemplo.xlsx")
     I("Entrada e diagnóstico<br/>gerar_relatorio.py · main")
     R("Leitura e validação numérica das linhas<br/>gerar_relatorio.py · carregar_dados")
+    A("Agregação compensada<br/>gerar_relatorio.py · _somar")
     G("Gráficos embutidos<br/>graficos_svg.py")
     H("Indicadores e tabela HTML<br/>gerar_relatorio.py · montar_html")
     S("Gravação do relatório<br/>gerar_relatorio.py · salvar_relatorio")
     X -->|"fornece os dados de exemplo"| I
     I -->|"lê e normaliza as colunas"| R
-    R -->|"fornece dados aos gráficos"| G
-    R -->|"fornece linhas e indicadores"| H
+    R -->|"fornece linhas válidas"| A
+    A -->|"fornece totais agrupados"| G
+    A -->|"fornece indicadores"| H
     G -->|"incorpora imagens"| H
     H -->|"entrega o HTML completo"| S
   end
   classDef card fill:#f1f3ff,stroke:#8b80ad,color:#222440;
-  class X,I,R,G,H,S card;
+  class X,I,R,A,G,H,S card;
   style APP fill:#e4e8fb,stroke:#9b8cba,color:#232642;
 ```
 
@@ -160,7 +162,11 @@ que somas de inteiros grandes retornem valores negativos por estouro de
 int64. Se a soma absoluta dos valores não couber em ponto flutuante finito,
 a validação falha (código 2), inclusive em `--validar-json`, sem substituir
 um relatório existente. A tabela formata duas casas diretamente, sem
-multiplicar valores grandes no arredondamento. Este é um relatório
+multiplicar valores grandes no arredondamento. Totais gerais, por categoria
+e por mês usam soma compensada (`math.fsum`), incluindo a média calculada
+a partir da soma e contagem. Isso preserva resíduos representáveis em
+cancelamentos como 10¹⁶ + 1 − 10¹⁶, mas não recupera precisão perdida
+na importação nem garante cálculo decimal exato. Este é um relatório
 analítico aproximado, não uma escrituração de centavos exatos ou ferramenta
 contábil/fiscal; confira os números na fonte autorizada antes de decisões.
 

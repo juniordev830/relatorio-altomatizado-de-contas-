@@ -139,8 +139,13 @@ def avisos_importacao(df: pd.DataFrame) -> list[str]:
     return avisos
 
 
+def _somar(valores):
+    """Soma binária compensada: conserva resíduos de cancelamentos."""
+    return math.fsum(valores)
+
+
 def _totais_por_categoria(df):
-    return df.groupby(COLUNA_CATEGORIA)[COLUNA_VALOR].sum().sort_values(ascending=False)
+    return df.groupby(COLUNA_CATEGORIA)[COLUNA_VALOR].agg(_somar).sort_values(ascending=False)
 
 
 def grafico_por_categoria(df: pd.DataFrame) -> str:
@@ -152,7 +157,7 @@ def grafico_temporal(df: pd.DataFrame) -> str | None:
     """Gráfico de linha: evolução do valor ao longo do tempo."""
     if not COLUNA_DATA or COLUNA_DATA not in df.columns or not df[COLUNA_DATA].notna().any():
         return None
-    serie = df.groupby(pd.Grouper(key=COLUNA_DATA, freq="MS"))[COLUNA_VALOR].sum()
+    serie = df.groupby(pd.Grouper(key=COLUNA_DATA, freq="MS"))[COLUNA_VALOR].agg(_somar)
     return linha(serie.items())
 
 
@@ -171,15 +176,16 @@ def parse_aba(value: str):
 
 def montar_html(df: pd.DataFrame, imgs: dict, *, nome_planilha: str = ARQUIVO_ENTRADA) -> str:
     """Monta o relatório HTML final."""
-    total = df[COLUNA_VALOR].sum()
-    media = df[COLUNA_VALOR].mean()
+    total = _somar(df[COLUNA_VALOR])
     qtd_registros = len(df)
-    top_categoria = df.groupby(COLUNA_CATEGORIA)[COLUNA_VALOR].sum().idxmax()
+    media = total / qtd_registros
+    categorias = df.groupby(COLUNA_CATEGORIA)[COLUNA_VALOR]
+    totais = categorias.agg(_somar)
+    top_categoria = totais.idxmax()
+    contagens = categorias.count()
 
     tabela_resumo = (
-        df.groupby(COLUNA_CATEGORIA)[COLUNA_VALOR]
-        .agg(["sum", "mean", "count"])
-        .rename(columns={"sum": "Total", "mean": "Média", "count": "Registros"})
+        pd.DataFrame({"Total": totais, "Média": totais / contagens, "Registros": contagens})
         .sort_values("Total", ascending=False)
         .to_html(classes="tabela", float_format=lambda value: f"{value:.2f}")
     )

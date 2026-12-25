@@ -30,7 +30,10 @@ Separar regras de limpeza, agregação e apresentação em módulos testáveis; 
 `python tools/verify_source.py` compara ZIPs e testa a extração com as
 dependências instaladas. Os novos testes usam planilhas fictícias e
 conferem o resultado acima de int64, a recusa de estouro de acumulação
-e a preservação de um relatório anterior e da planilha.
+e a preservação de um relatório anterior e da planilha. O teste de cancelamento
+usa três valores fictícios (10¹⁶, 1, −10¹⁶), exige total 1 e média 0,33
+no HTML e confere os SVGs de categoria, mês e participação. A soma compensada
+não transforma ponto flutuante em aritmética decimal exata.
 
 Medição local, Python 3.12, pandas 2.2.3, Linux: mediana de três execuções
 após uma de aquecimento, gerando os três SVGs e HTML com dez categorias
@@ -38,9 +41,9 @@ fictícias. Não inclui abertura Excel, disco ou inicialização do processo.
 
 | Linhas | Tempo (ms) |
 |---:|---:|
-| 10 | 2,949 |
-| 1.000 | 2,974 |
-| 10.000 | 5,091 |
+| 10 | 4,616 |
+| 1.000 | 3,059 |
+| 10.000 | 6,664 |
 
 Não é teste de carga ou SLA. A planilha inteira é lida na memória;
 não aceite arquivos não confiáveis ou muito grandes. O pacote não inclui
