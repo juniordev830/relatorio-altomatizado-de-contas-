@@ -2,6 +2,7 @@
 
 ## 0.1.1
 
+- Usa soma compensada em indicadores, tabelas e gráficos para preservar resíduos representáveis.
 - Evita estouro silencioso de inteiros nas somas importadas.
 - Recusa agregações cuja soma absoluta excede a faixa numérica finita.
 - Formata a tabela sem arredondamento intermediário que poderia gerar infinito.

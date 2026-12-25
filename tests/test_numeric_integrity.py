@@ -42,3 +42,24 @@ def test_single_extreme_finite_value_does_not_round_to_infinity(tmp_path):
     html = report.montar_html(frame, {})
     assert ">inf<" not in html and ">NaN<" not in html
     assert f"{1e308:.2f}" in html
+
+
+def test_cancellation_retains_small_residual_across_report(tmp_path):
+    from base64 import b64decode
+
+    source = tmp_path / "ficticio.xlsx"
+    # All numbers are representable as binary64; ordinary accumulation loses 1.
+    pd.DataFrame({
+        "Produto": ["A", "A", "A"],
+        "Data": ["2026-01-01"] * 3,
+        "Total": [1e16, 1.0, -1e16],
+    }).to_excel(source, index=False)
+    frame = report.carregar_dados(source, 0)
+    assert report._totais_por_categoria(frame)["A"] == 1.0
+    html = report.montar_html(frame, {})
+    assert '<div class="valor">1.00</div>' in html
+    assert '<div class="valor">0.33</div>' in html
+    assert "<td>1.00</td>" in html and "<td>0.33</td>" in html
+    assert "A: 1.00" in b64decode(report.grafico_por_categoria(frame)).decode()
+    assert "2026-01: 1.00" in b64decode(report.grafico_temporal(frame)).decode()
+    assert "A: 100.0%" in b64decode(report.grafico_pizza(frame)).decode()
