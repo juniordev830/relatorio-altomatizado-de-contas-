@@ -30,3 +30,6 @@ Thumbs.db
 # Logs and temporary files
 *.log
 *.tmp
+
+# Pacotes locais
+dist/

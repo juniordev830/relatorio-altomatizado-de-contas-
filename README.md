@@ -2,7 +2,7 @@
 
 **Navegação** · [Funcionalidades](#funcionalidades) · [Requisitos](#requisitos) · [Instalação](#instalação) · [Código e estudo](docs/ENGENHARIA_REVERSA.md)
 
-Aplicação Python que gera um relatório HTML com indicadores, gráficos e uma tabela-resumo a partir de uma planilha Excel (.xlsx).
+Versão **0.1.1** — aplicação Python que gera um relatório HTML com indicadores, gráficos e uma tabela-resumo a partir de uma planilha Excel (.xlsx).
 
 Os gráficos de totais por categoria, evolução mensal e participação são SVGs embutidos. O HTML abre offline e não precisa de arquivos de imagem separados.
 ## Mapa de arquitetura
@@ -16,7 +16,7 @@ flowchart TD
   subgraph APP["Componentes do projeto"]
     X("Planilha de demonstração<br/>vendas_exemplo.xlsx")
     I("Entrada e diagnóstico<br/>gerar_relatorio.py · main")
-    R("Leitura e validação das linhas<br/>gerar_relatorio.py · carregar_dados")
+    R("Leitura e validação numérica das linhas<br/>gerar_relatorio.py · carregar_dados")
     G("Gráficos embutidos<br/>graficos_svg.py")
     H("Indicadores e tabela HTML<br/>gerar_relatorio.py · montar_html")
     S("Gravação do relatório<br/>gerar_relatorio.py · salvar_relatorio")
@@ -152,3 +152,34 @@ Para revisar alterações neste projeto, consulte o [guia técnico de validaçã
 Onde incluiria a validação de uma coluna monetária sem acoplar a regra ao HTML? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.
 
 Mantido por [João Junior](https://github.com/juniordev830).
+
+## Segurança numérica e pacote local
+
+Os valores finitos são importados em ponto flutuante de 64 bits, evitando
+que somas de inteiros grandes retornem valores negativos por estouro de
+int64. Se a soma absoluta dos valores não couber em ponto flutuante finito,
+a validação falha (código 2), inclusive em `--validar-json`, sem substituir
+um relatório existente. A tabela formata duas casas diretamente, sem
+multiplicar valores grandes no arredondamento. Este é um relatório
+analítico aproximado, não uma escrituração de centavos exatos ou ferramenta
+contábil/fiscal; confira os números na fonte autorizada antes de decisões.
+
+Após instalar as dependências e pytest, execute:
+
+```sh
+python tools/package_source.py
+python tools/verify_source.py
+python tools/benchmark.py
+```
+
+O ZIP inclui código, documentação textual, testes e planilha demonstrativa
+já existente, mas não os relatórios gerados, documento binário de apoio,
+dependências instaladas ou dados pessoais. O verificador compara duas
+gerações idênticas, extrai em pasta temporária, executa os testes e verifica
+a geração dos três gráficos e a preservação da planilha original.
+O relatório inclui valores, categorias e nome de arquivo: não o publique
+sem revisar e autorizar seus dados. Use somente arquivos Excel e diretórios
+privados de confiança. Não há criptografia, integração fiscal ou envio externo.
+Para reverter, execute a versão anterior em outro checkout e preserve os
+arquivos originais. Não há licença autoral declarada; o pacote é privado
+para validação do mantenedor, sem autorização de redistribuição comercial.
