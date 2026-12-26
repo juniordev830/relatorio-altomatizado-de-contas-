@@ -2,6 +2,8 @@
 
 ## Não lançado
 
+- Segurança da saída HTML: recusa destinos especiais e múltiplos links físicos; evita substituir mudanças concorrentes detectadas.
+
 - Preserva códigos textuais de categoria e rótulos como NA/NULL, evitando perdas e agrupamentos indevidos na importação.
 
 - Evita expor caminhos e nomes de abas nos erros previstos de validação JSON.
