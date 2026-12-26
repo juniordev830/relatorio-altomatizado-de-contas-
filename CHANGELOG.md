@@ -2,6 +2,8 @@
 
 ## Não lançado
 
+- Preserva códigos textuais de categoria e rótulos como NA/NULL, evitando perdas e agrupamentos indevidos na importação.
+
 - Evita expor caminhos e nomes de abas nos erros previstos de validação JSON.
 - Rejeita entradas que não sejam arquivos regulares antes da leitura.
 

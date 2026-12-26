@@ -18,6 +18,7 @@ Abra o HTML gerado no navegador e confirme que tabelas, valores e gráficos corr
 - Dados vazios, infinitos e não numéricos não podem gerar gráficos enganosos.
 - Datas ausentes não devem produzir uma série temporal inventada.
 - Valores negativos ou soma zero devem desativar a interpretação percentual em pizza.
+- Rótulos de texto como NA, NULL, 001 e 1 devem permanecer distintos; categoria vazia ou só com espaços deve ser descartada. Validação JSON e HTML devem concordar.
 - Texto vindo de células deve ser escapado no HTML, especialmente rótulos de categorias.
 - Compare um arquivo Excel pequeno com soma manual antes de aceitar relatórios grandes.
 

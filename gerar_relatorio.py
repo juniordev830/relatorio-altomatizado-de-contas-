@@ -74,6 +74,10 @@ def carregar_dados(caminho: str, aba) -> pd.DataFrame:
     # Keep Excel flags distinct from numeric 0/1 before pandas infers types.
     df = pd.read_excel(
         caminho, sheet_name=aba,
+        # Literal category labels (e.g. "NA", "NULL", "001") are not
+        # missing-value tokens or numeric codes. Empty cells remain missing.
+        dtype={COLUNA_CATEGORIA: object},
+        keep_default_na=False, na_values=[""],
         converters={COLUNA_VALOR: lambda valor: str(valor) if isinstance(valor, bool) else valor},
     )
 
