@@ -21,6 +21,7 @@ import json
 import pandas as pd
 import argparse
 import os
+import stat
 from html import escape
 from graficos_svg import barras, linha, participacao
 from pathlib import Path
@@ -266,9 +267,21 @@ def montar_html(df: pd.DataFrame, imgs: dict, *, nome_planilha: str = ARQUIVO_EN
     return html
 
 
+def _estado_saida(destino: Path):
+    """Identifica uma saída regular existente, ou um caminho ainda livre."""
+    try:
+        info = destino.lstat()
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ErroValidacao("A saída deve ser um arquivo regular sem links simbólicos ou físicos múltiplos.")
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
 def salvar_relatorio(saida: Path, html: str) -> None:
     """Substitui o relatório somente depois de gravar o HTML completo."""
     destino = Path(saida)
+    anterior = _estado_saida(destino)
     temporario = None
     try:
         with NamedTemporaryFile(
@@ -278,6 +291,8 @@ def salvar_relatorio(saida: Path, html: str) -> None:
             arquivo.write(html)
             arquivo.flush()
             os.fsync(arquivo.fileno())
+        if _estado_saida(destino) != anterior:
+            raise ErroValidacao("A saída foi alterada durante a gravação; relatório preservado.")
         temporario.replace(destino)
     finally:
         if temporario is not None:
@@ -335,7 +350,7 @@ def main():
 
     try:
         salvar_relatorio(saida, html)
-    except OSError as error:
+    except (OSError, ErroValidacao) as error:
         parser.error(str(error))
     print(f"Relatório salvo em: {args.saida}")
 

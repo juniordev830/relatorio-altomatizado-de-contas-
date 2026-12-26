@@ -172,3 +172,68 @@ def test_report_labels_the_scrollable_summary_for_mobile_and_keyboard():
     assert '<h2 id="titulo-tabela">Tabela resumo por Produto</h2>' in html
     assert '<div class="table-scroll" role="region" aria-labelledby="titulo-tabela" tabindex="0">' in html
     assert '<table border="1" class="dataframe tabela">' in html
+
+
+def test_report_rejects_linked_or_special_destination(tmp_path):
+    import os
+    import pytest
+    from gerar_relatorio import salvar_relatorio
+
+    original = tmp_path / 'original.html'
+    original.write_text('anterior')
+    alias = tmp_path / 'alias.html'
+    alias.hardlink_to(original)
+    with pytest.raises(ValueError, match='regular'):
+        salvar_relatorio(alias, 'novo')
+    assert alias.samefile(original)
+    if hasattr(os, 'symlink'):
+        link = tmp_path / 'link.html'
+        link.symlink_to(original)
+        with pytest.raises(ValueError, match='regular'):
+            salvar_relatorio(link, 'novo')
+        assert link.is_symlink()
+    if hasattr(os, 'mkfifo'):
+        fifo = tmp_path / 'fifo.html'
+        os.mkfifo(fifo)
+        with pytest.raises(ValueError, match='regular'):
+            salvar_relatorio(fifo, 'novo')
+        assert fifo.is_fifo()
+    assert original.read_text() == 'anterior'
+
+
+def test_report_preserves_detected_concurrent_output(tmp_path, monkeypatch):
+    import pytest
+    import gerar_relatorio
+
+    output = tmp_path / 'relatorio.html'
+    output.write_text('anterior')
+    sync = gerar_relatorio.os.fsync
+
+    def edit(fd):
+        sync(fd)
+        output.write_text('mudanca concorrente')
+
+    monkeypatch.setattr(gerar_relatorio.os, 'fsync', edit)
+    with pytest.raises(ValueError, match='alterad'):
+        gerar_relatorio.salvar_relatorio(output, 'novo')
+    assert output.read_text() == 'mudanca concorrente'
+    assert list(tmp_path.iterdir()) == [output]
+
+
+def test_cli_rejects_output_link_and_preserves_source(tmp_path):
+    source = tmp_path / 'dados.xlsx'
+    pd.DataFrame({'Produto': ['Item fictício'], 'Total': [10]}).to_excel(source, index=False)
+    original = source.read_bytes()
+    previous = tmp_path / 'previous.html'
+    previous.write_text('relatorio anterior')
+    alias = tmp_path / 'report.html'
+    alias.hardlink_to(previous)
+    script = Path(__file__).resolve().parents[1] / 'gerar_relatorio.py'
+    result = subprocess.run([sys.executable, str(script), str(source), '--saida', str(alias)],
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode == 2
+    assert 'arquivo regular' in result.stderr
+    assert 'Traceback' not in result.stderr
+    assert alias.samefile(previous)
+    assert previous.read_text() == 'relatorio anterior'
+    assert source.read_bytes() == original

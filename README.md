@@ -20,7 +20,7 @@ flowchart TD
     A("Agregação compensada<br/>gerar_relatorio.py · _somar")
     G("Gráficos embutidos<br/>graficos_svg.py")
     H("Indicadores e tabela HTML<br/>gerar_relatorio.py · montar_html")
-    S("Gravação do relatório<br/>gerar_relatorio.py · salvar_relatorio")
+    S("Gravação validada do relatório<br/>gerar_relatorio.py · salvar_relatorio")
     X -->|"fornece os dados de exemplo"| I
     I -->|"lê e normaliza as colunas"| R
     R -->|"fornece linhas válidas"| A
@@ -79,7 +79,7 @@ preservar o `relatorio.html` que já vem no repositório:
 python gerar_relatorio.py vendas_exemplo.xlsx --aba 0 --saida relatorio-demo.html
 ```
 
-A saída HTML é gravada em um arquivo temporário no mesmo diretório e substitui o relatório anterior somente após a gravação completa. Se a gravação falhar, o relatório anterior é preservado.
+A saída HTML é gravada em um arquivo temporário no mesmo diretório e substitui o relatório anterior somente após a gravação completa. Se a gravação falhar, o relatório anterior é preservado. A saída deve ser um caminho novo ou um arquivo regular sem links físicos múltiplos: links simbólicos, FIFOs e outros destinos especiais são recusados. Antes da substituição, a identidade, o tamanho e os metadados de modificação são comparados com os observados no início da escrita. Se uma mudança for detectada, a saída é preservada. Não há trava entre escritores nem garantia contra alterações entre a última conferência e a substituição ou trocas de diretórios ancestrais; trabalhe em diretórios confiáveis.
 
 Abra `relatorio-demo.html` no navegador. A planilha demonstrativa tem 180
 registros válidos em seis categorias. Para usar outra planilha, passe o
