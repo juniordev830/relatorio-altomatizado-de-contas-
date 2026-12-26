@@ -148,3 +148,61 @@ def test_excel_booleans_are_not_amounts(tmp_path):
     assert '<div class="valor">22.50</div>' in html
     assert "Booleano A" not in html and "Booleano B" not in html
     assert source.read_bytes() == original
+
+
+def test_category_labels_are_not_missing_values_or_inferred_numbers(tmp_path):
+    """Preserve explicitly supplied labels, including Excel text codes."""
+    import json
+
+    workbook = Workbook()
+    sheet = workbook.active
+    for row in [
+        ["Produto", "Total", "Data"],
+        ["NA", 10, "2026-01-01"],
+        ["NULL", 20, "2026-01-02"],
+        ["001", 30, "2026-01-03"],
+        ["1", 40, "2026-01-04"],
+        [None, 100, "2026-01-05"],
+        ["", 200, "2026-01-06"],
+        [None, None, None],
+        ["  ", 300, "2026-01-07"],
+        ["#N/A", 400, "2026-01-08"],
+        [7, 50, "2026-01-09"],
+    ]:
+        sheet.append(row)
+    assert sheet["A10"].data_type == "e"  # Excel error, not literal text
+    source = tmp_path / "rotulos-ficticios.xlsx"
+    workbook.save(source)
+    original = source.read_bytes()
+    output = tmp_path / "relatorio.html"
+    script = Path(__file__).resolve().parents[1] / "gerar_relatorio.py"
+    command = [sys.executable, str(script), str(source), "--saida", str(output)]
+    result = subprocess.run([*command, "--validar-json"], check=True, capture_output=True,
+                            encoding="utf-8", timeout=30)
+    assert json.loads(result.stdout) == {
+        "registros_validos": 5, "categorias": 5, "linhas_descartadas": 4,
+        "coluna_data_presente": True, "registros_sem_mes": 0,
+    }
+    assert not output.exists()
+    subprocess.run(command, check=True, capture_output=True, encoding="utf-8", timeout=30)
+    html = output.read_text(encoding="utf-8")
+    assert '<div class="valor">150.00</div>' in html
+    for label in ["NA", "NULL", "001", "1", "7"]:
+        assert f"<th>{label}</th>" in html
+    assert "<th>#N/A</th>" not in html
+    assert source.read_bytes() == original
+
+
+def test_numeric_looking_text_codes_are_distinct(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
+    import gerar_relatorio as report
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.append(["Produto", "Total"])
+    sheet.append(["001", 10])
+    sheet.append(["1", 20])
+    source = tmp_path / "codigos-ficticios.xlsx"
+    workbook.save(source)
+    frame = report.carregar_dados(source, 0)
+    assert report._totais_por_categoria(frame).to_dict() == {"1": 20, "001": 10}

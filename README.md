@@ -16,7 +16,7 @@ flowchart TD
   subgraph APP["Componentes do projeto"]
     X("Planilha de demonstração<br/>vendas_exemplo.xlsx")
     I("Entrada regular e diagnóstico<br/>gerar_relatorio.py · main")
-    R("Leitura e validação numérica das linhas<br/>gerar_relatorio.py · carregar_dados")
+    R("Leitura de rótulos e validação numérica<br/>gerar_relatorio.py · carregar_dados")
     A("Agregação compensada<br/>gerar_relatorio.py · _somar")
     G("Gráficos embutidos<br/>graficos_svg.py")
     H("Indicadores e tabela HTML<br/>gerar_relatorio.py · montar_html")
@@ -99,6 +99,14 @@ O comando informa quantas linhas válidas e categorias foram identificadas. Não
 Na coluna de valores, células booleanas do Excel (VERDADEIRO/FALSO) são
 descartadas, não convertidas em 1 ou 0. Valores numéricos iguais a zero
 continuam válidos.
+
+A coluna de categorias preserva rótulos de texto como `NA`, `NULL` e
+`001`. Eles não são marcadores automáticos de ausência nem são convertidos
+em números; `001` e `1` escritos como texto formam categorias distintas.
+Células realmente vazias, rótulos só com espaços e erros do Excel continuam
+fora dos totais. Para preservar zeros à esquerda, grave o código como
+texto na própria planilha, não apenas como formatação visual de uma célula
+numérica. Valores e datas continuam sujeitos às respectivas validações.
 
 Para usar a checagem em scripts, execute
 `python gerar_relatorio.py vendas_exemplo.xlsx --validar-json`. A saída
