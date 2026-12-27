@@ -164,12 +164,17 @@ def grafico_por_categoria(df: pd.DataFrame) -> str:
     return barras(_totais_por_categoria(df).items())
 
 
-def grafico_temporal(df: pd.DataFrame) -> str | None:
-    """Gráfico de linha: evolução do valor ao longo do tempo."""
+def _totais_mensais(df: pd.DataFrame) -> pd.Series | None:
+    """Agregação compartilhada pelo gráfico e pela tabela mensal."""
     if not COLUNA_DATA or COLUNA_DATA not in df.columns or not df[COLUNA_DATA].notna().any():
         return None
-    serie = df.groupby(pd.Grouper(key=COLUNA_DATA, freq="MS"))[COLUNA_VALOR].agg(_somar)
-    return linha(serie.items())
+    return df.groupby(pd.Grouper(key=COLUNA_DATA, freq="MS"))[COLUNA_VALOR].agg(_somar)
+
+
+def grafico_temporal(df: pd.DataFrame) -> str | None:
+    """Gráfico de linha: evolução do valor ao longo do tempo."""
+    serie = _totais_mensais(df)
+    return linha(serie.items()) if serie is not None else None
 
 
 def grafico_pizza(df: pd.DataFrame) -> str:
@@ -211,6 +216,26 @@ def montar_html(df: pd.DataFrame, imgs: dict, *, nome_planilha: str = ARQUIVO_EN
             </div>
             """
 
+    serie_mensal = _totais_mensais(df)
+    bloco_mensal = ""
+    if serie_mensal is not None:
+        linhas = "".join(
+            f'<tr><th scope="row">{mes:%Y-%m}</th><td>{valor:.2f}</td></tr>'
+            for mes, valor in serie_mensal.items()
+        )
+        bloco_mensal = f"""
+        <h2 id="titulo-mensal">Evolução mensal em tabela</h2>
+        <p>Meses sem registros entre datas válidas têm total zero.
+           Registros sem mês válido não entram nesta tabela.</p>
+        <div class="table-scroll" role="region" aria-labelledby="titulo-mensal" tabindex="0">
+            <table class="tabela">
+                <caption>Totais mensais (dados do gráfico)</caption>
+                <thead><tr><th scope="col">Mês</th><th scope="col">Total ({escape(COLUNA_VALOR)})</th></tr></thead>
+                <tbody>{linhas}</tbody>
+            </table>
+        </div>
+        """
+
     avisos = avisos_importacao(df)
     bloco_avisos = ""
     if avisos:
@@ -231,7 +256,7 @@ def montar_html(df: pd.DataFrame, imgs: dict, *, nome_planilha: str = ARQUIVO_EN
     .cards {{ display: flex; gap: 20px; margin: 20px 0 40px 0; flex-wrap: wrap; }}
     .card {{ background: white; border-radius: 10px; padding: 20px 25px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); min-width: min(160px, 100%); max-width: 100%; }}
     .card .valor {{ font-size: 24px; font-weight: bold; color: #4C72B0; overflow-wrap: anywhere; }}
-    .card .label {{ font-size: 13px; color: #777; margin-top: 4px; }}
+    .card .label {{ font-size: 13px; color: #595959; margin-top: 4px; }}
     .grafico {{ background: white; border-radius: 10px; padding: 20px; margin-bottom: 25px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }}
     .grafico img {{ display: block; max-width: 100%; height: auto; }}
     .table-scroll {{ max-width: 100%; overflow-x: auto; }}
@@ -240,7 +265,8 @@ def montar_html(df: pd.DataFrame, imgs: dict, *, nome_planilha: str = ARQUIVO_EN
     table.tabela th, table.tabela td {{ border: 1px solid #ddd; padding: 8px 12px; text-align: right; }}
     table.tabela th {{ background: #4C72B0; color: white; }}
     table.tabela td:first-child, table.tabela th:first-child {{ text-align: left; }}
-    footer {{ margin-top: 40px; font-size: 12px; color: #999; }}
+    table.tabela caption {{ padding: 8px; font-weight: bold; text-align: left; }}
+    footer {{ margin-top: 40px; font-size: 12px; color: #595959; }}
 </style>
 </head>
 <body>
@@ -257,6 +283,7 @@ def montar_html(df: pd.DataFrame, imgs: dict, *, nome_planilha: str = ARQUIVO_EN
     {bloco_avisos}
 
     {blocos_grafico}
+    {bloco_mensal}
 
     <h2 id="titulo-tabela">Tabela resumo por {escape(COLUNA_CATEGORIA)}</h2>
     <div class="table-scroll" role="region" aria-labelledby="titulo-tabela" tabindex="0">{tabela_resumo}</div>

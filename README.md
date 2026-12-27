@@ -4,7 +4,7 @@
 
 Versão **0.1.1** — aplicação Python que gera um relatório HTML com indicadores, gráficos e uma tabela-resumo a partir de uma planilha Excel (.xlsx).
 
-Os gráficos de totais por categoria, evolução mensal e participação são SVGs embutidos. O HTML abre offline e não precisa de arquivos de imagem separados.
+Os gráficos de totais por categoria, evolução mensal e participação são SVGs embutidos. O HTML abre offline e não precisa de arquivos de imagem separados. A evolução mensal também fica disponível em uma tabela navegável por teclado, com cabeçalhos semânticos, os mesmos totais do gráfico (inclusive meses intermediários sem registros, com zero) e indicação de que datas inválidas ficam de fora. Sem nenhuma data válida, nem o gráfico nem a tabela mensal são exibidos.
 ## Mapa de arquitetura
 
 <!-- mapa-arquitetura: referencia-2026-12-17 -->
@@ -19,7 +19,7 @@ flowchart TD
     R("Leitura de rótulos e validação numérica<br/>gerar_relatorio.py · carregar_dados")
     A("Agregação compensada<br/>gerar_relatorio.py · _somar")
     G("Gráficos embutidos<br/>graficos_svg.py")
-    H("Indicadores e tabela HTML<br/>gerar_relatorio.py · montar_html")
+    H("Indicadores e tabelas HTML<br/>gerar_relatorio.py · montar_html")
     S("Gravação validada do relatório<br/>gerar_relatorio.py · salvar_relatorio")
     X -->|"fornece os dados de exemplo"| I
     I -->|"lê e normaliza as colunas"| R

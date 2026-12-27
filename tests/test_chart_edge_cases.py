@@ -43,3 +43,25 @@ def test_svg_pie_lists_percentages_with_single_and_multiple_categories():
         decoded = b64decode(report.grafico_pizza(frame)).decode()
         for part in percentages:
             assert part in decoded
+
+
+def test_monthly_table_provides_chart_equivalent_without_images():
+    frame = pd.DataFrame({
+        report.COLUNA_CATEGORIA: ["A", "B", "C", "D", "E"],
+        report.COLUNA_VALOR: [1e16, 3.25, -1e16, -4.5, 9],
+        report.COLUNA_DATA: pd.to_datetime(["2026-01-01", "2026-01-02", "2026-01-03",
+                                          "2026-03-01", None]),
+    })
+    html = report.montar_html(frame, {"Evolução no tempo": report.grafico_temporal(frame)})
+    assert '<caption>Totais mensais (dados do gráfico)</caption>' in html
+    assert '<th scope="col">Mês</th>' in html
+    for month, amount in [("2026-01", "3.25"), ("2026-02", "0.00"), ("2026-03", "-4.50")]:
+        assert f'<tr><th scope="row">{month}</th><td>{amount}</td></tr>' in html
+    assert 'aria-labelledby="titulo-mensal" tabindex="0"' in html
+
+
+def test_monthly_table_not_rendered_without_valid_dates():
+    frame = pd.DataFrame({report.COLUNA_CATEGORIA: ["A"], report.COLUNA_VALOR: [10],
+                          report.COLUNA_DATA: [pd.NaT]})
+    assert 'id="titulo-mensal"' not in report.montar_html(frame, {})
+    assert 'id="titulo-mensal"' not in report.montar_html(frame.drop(columns=report.COLUNA_DATA), {})

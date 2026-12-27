@@ -2,6 +2,8 @@
 
 ## Não lançado
 
+- Acrescenta a tabela mensal acessível com a mesma agregação do gráfico, sem depender da leitura visual do SVG.
+
 - Segurança da saída HTML: recusa destinos especiais e múltiplos links físicos; evita substituir mudanças concorrentes detectadas.
 
 - Preserva códigos textuais de categoria e rótulos como NA/NULL, evitando perdas e agrupamentos indevidos na importação.
