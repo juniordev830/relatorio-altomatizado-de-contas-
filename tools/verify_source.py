@@ -30,6 +30,20 @@ with tempfile.TemporaryDirectory() as directory:
     summary = json.loads(subprocess.check_output(args + ["--validar-json"], cwd=source))
     if summary["registros_validos"] != 180 or summary["categorias"] != 6 or out.exists():
         raise RuntimeError("unexpected validation result")
+    aggregate = json.loads(subprocess.check_output(args + ["--resumo-json"], cwd=source))
+    if (aggregate["registros_positivos"] + aggregate["registros_negativos"] + aggregate["registros_zero"]
+            != summary["registros_validos"] or out.exists()):
+        raise RuntimeError("unexpected aggregate result")
+    monthly = json.loads(subprocess.check_output(args + ["--resumo-mensal-json"], cwd=source))
+    if (sum(item["registros"] for item in monthly["meses"]) + monthly["sem_mes"]["registros"]
+            != summary["registros_validos"] or out.exists()):
+        raise RuntimeError("unexpected monthly result")
+    movimento = json.loads(subprocess.check_output(args + ["--movimento-mensal-json"], cwd=source))
+    grupos = [*movimento["meses"], movimento["sem_mes"]]
+    if (sum(item["registros"] for item in grupos) != summary["registros_validos"]
+            or any(item["registros_positivos"] + item["registros_negativos"] + item["registros_zero"]
+                   != item["registros"] for item in grupos) or out.exists()):
+        raise RuntimeError("unexpected signed monthly result")
     subprocess.run(args, cwd=source, check=True)
     html = out.read_text(encoding="utf-8")
     if html.count("data:image/svg+xml;base64,") != 3 or fixture.read_bytes() != original:

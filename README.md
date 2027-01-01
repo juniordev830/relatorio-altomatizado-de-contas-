@@ -16,21 +16,23 @@ flowchart TD
   subgraph APP["Componentes do projeto"]
     X("Planilha de demonstração<br/>vendas_exemplo.xlsx")
     I("Entrada regular e diagnóstico<br/>gerar_relatorio.py · main")
-    R("Leitura de rótulos e validação numérica<br/>gerar_relatorio.py · carregar_dados")
+    R("Cabeçalhos sem ambiguidade e validação numérica<br/>gerar_relatorio.py · carregar_dados")
     A("Agregação compensada<br/>gerar_relatorio.py · _somar")
+    J("Resumo agregado JSON<br/>total, mês e sinal; sem nomes ou dias individuais")
     G("Gráficos embutidos<br/>graficos_svg.py")
     H("Indicadores e tabelas HTML<br/>gerar_relatorio.py · montar_html")
-    S("Gravação validada do relatório<br/>gerar_relatorio.py · salvar_relatorio")
+    S("Gravação validada / criação exclusiva<br/>gerar_relatorio.py · salvar_relatorio")
     X -->|"fornece os dados de exemplo"| I
     I -->|"lê e normaliza as colunas"| R
     R -->|"fornece linhas válidas"| A
+    A -->|"resume valores e contagens"| J
     A -->|"fornece totais agrupados"| G
     A -->|"fornece indicadores"| H
     G -->|"incorpora imagens"| H
     H -->|"entrega o HTML completo"| S
   end
   classDef card fill:#f1f3ff,stroke:#8b80ad,color:#222440;
-  class X,I,R,A,G,H,S card;
+  class X,I,R,A,J,G,H,S card;
   style APP fill:#e4e8fb,stroke:#9b8cba,color:#232642;
 ```
 
@@ -79,7 +81,7 @@ preservar o `relatorio.html` que já vem no repositório:
 python gerar_relatorio.py vendas_exemplo.xlsx --aba 0 --saida relatorio-demo.html
 ```
 
-A saída HTML é gravada em um arquivo temporário no mesmo diretório e substitui o relatório anterior somente após a gravação completa. Se a gravação falhar, o relatório anterior é preservado. A saída deve ser um caminho novo ou um arquivo regular sem links físicos múltiplos: links simbólicos, FIFOs e outros destinos especiais são recusados. Antes da substituição, a identidade, o tamanho e os metadados de modificação são comparados com os observados no início da escrita. Se uma mudança for detectada, a saída é preservada. Não há trava entre escritores nem garantia contra alterações entre a última conferência e a substituição ou trocas de diretórios ancestrais; trabalhe em diretórios confiáveis.
+A saída HTML é gravada em um arquivo temporário no mesmo diretório e substitui o relatório anterior somente após a gravação completa. Se a gravação falhar, o relatório anterior é preservado. A saída deve ser um caminho novo ou um arquivo regular sem links físicos múltiplos: links simbólicos, FIFOs e outros destinos especiais são recusados. Antes da substituição, a identidade, o tamanho e os metadados de modificação são comparados com os observados no início da escrita. Se uma mudança for detectada, a saída é preservada. Na criação de um caminho novo, a publicação usa um link físico exclusivo para impedir sobrescrita mesmo após a última conferência; requer suporte a links físicos no sistema de arquivos. Para substituir um relatório existente, não há trava entre escritores nem garantia contra alterações entre a última conferência e a substituição ou trocas de diretórios ancestrais; trabalhe em diretórios confiáveis.
 
 Abra `relatorio-demo.html` no navegador. A planilha demonstrativa tem 180
 registros válidos em seis categorias. Para usar outra planilha, passe o
@@ -127,6 +129,8 @@ e diretórios confiáveis.
 
 Os nomes das colunas esperadas estão configurados no início de `gerar_relatorio.py`. Ajuste `COLUNA_DATA`, `COLUNA_CATEGORIA` e `COLUNA_VALOR` para corresponder ao cabeçalho do seu arquivo.
 
+Cabeçalhos configurados repetidos são recusados antes da importação (inclusive a coluna de data quando configurada). Isso impede que a renomeação automática do pandas selecione silenciosamente apenas uma coluna. Cabeçalhos auxiliares não utilizados podem repetir-se. Uma entrada ambígua não substitui a saída anterior.
+
 O gráfico mensal aceita células de data do Excel, texto brasileiro `DD/MM/AAAA` e datas ISO `AAAA-MM-DD` (com ou sem horário). Usa a data de calendário escrita, sem mudar o dia por causa de fuso. Datas inválidas, ausentes ou números sem formato de data ficam fora do gráfico mensal; seus valores válidos continuam nos totais gerais.
 
 Confira se a planilha contém os dados esperados antes de gerar o relatório. O script valida entradas e informa problemas de leitura para evitar produzir um relatório incompleto silenciosamente.
@@ -149,6 +153,43 @@ Confira se a planilha contém os dados esperados antes de gerar o relatório. O 
 - Adicionar mensagens de validação mais detalhadas e exportação em outros formatos.
 
 O arquivo de exemplo contém dados demonstrativos; substitua-o por dados autorizados e evite publicar informações financeiras pessoais ou confidenciais.
+
+### Resumo agregado de valores
+
+`python gerar_relatorio.py vendas_exemplo.xlsx --resumo-json` valida a
+entrada e retorna as contagens de importação, total, média, contagens de
+valores positivos, negativos e zero e somas positivas e negativas. Usa a
+mesma soma compensada do HTML e não cria nem substitui arquivos. Os campos
+não incluem nomes de categorias, datas individuais ou caminhos, mas
+valores agregados podem revelar informações em conjuntos pequenos. Para
+compartilhar somente contagens, prefira `--validar-json`.
+Os modos JSON são mutuamente exclusivos, e o resumo não representa
+contabilidade fiscal nem aritmética decimal exata.
+
+### Resumo por mês
+
+`python gerar_relatorio.py vendas_exemplo.xlsx --resumo-mensal-json`
+retorna as contagens de importação e, para cada mês observado, a soma
+compensada e a quantidade de registros. Registros sem data válida
+(inclusive quando a coluna não existe) aparecem separadamente em
+`sem_mes`. Meses vazios são omitidos. A referência é a data escrita na
+planilha, sem conversão para UTC. Não cria HTML, não altera a planilha
+e não divulga categorias nem dias individuais. Meses e valores agregados
+ainda podem ser sensíveis; não equivalem a anonimização nem contabilidade
+fiscal. Use `--validar-json` quando somente contagens forem necessárias.
+
+### Movimento por mês e sinal
+
+`python gerar_relatorio.py vendas_exemplo.xlsx --movimento-mensal-json`
+distingue, para cada mês observado e para o grupo `sem_mes`, a quantidade
+e soma dos valores positivos e negativos, a quantidade de zeros e o total
+compensado. Assim um saldo líquido zero não esconde lançamentos de sinais
+opostos. Os sinais são matemáticos, não classificações de receita ou
+despesa. A soma compensada do total usa os valores originais do grupo:
+em ponto flutuante ela pode diferir da soma dos subtotais já arredondados.
+Os mesmos critérios de importação e privacidade do resumo mensal se aplicam;
+não há gravação de HTML nem alteração da entrada. Não é anonimização nem
+contabilidade fiscal.
 
 ## Validação e manutenção
 

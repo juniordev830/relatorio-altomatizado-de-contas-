@@ -20,30 +20,32 @@ def test_report_escapes_untrusted_category_values():
 
 
 
-def test_load_data_discards_non_finite_amounts(monkeypatch):
+def test_load_data_discards_non_finite_amounts(tmp_path):
     import gerar_relatorio
 
     frame = pd.DataFrame({
         "Produto": ["válido", "infinito", "negativo infinito", "ausente"],
         "Total": [12.5, float("inf"), float("-inf"), None],
     })
-    monkeypatch.setattr(gerar_relatorio.pd, "read_excel", lambda *args, **kwargs: frame.copy())
+    source = tmp_path / "valores.xlsx"
+    frame.to_excel(source, index=False)
 
-    result = gerar_relatorio.carregar_dados("ignored.xlsx", 0)
+    result = gerar_relatorio.carregar_dados(source, 0)
 
     assert result["Produto"].tolist() == ["válido"]
     assert result["Total"].tolist() == [12.5]
 
 
-def test_load_data_rejects_only_non_finite_amounts(monkeypatch):
+def test_load_data_rejects_only_non_finite_amounts(tmp_path):
     import pytest
     import gerar_relatorio
 
     frame = pd.DataFrame({"Produto": ["infinito"], "Total": [float("inf")]})
-    monkeypatch.setattr(gerar_relatorio.pd, "read_excel", lambda *args, **kwargs: frame.copy())
+    source = tmp_path / "valores.xlsx"
+    frame.to_excel(source, index=False)
 
     with pytest.raises(ValueError, match="não possui registros válidos"):
-        gerar_relatorio.carregar_dados("ignored.xlsx", 0)
+        gerar_relatorio.carregar_dados(source, 0)
 
 
 def test_parse_sheet_selector():
@@ -237,3 +239,36 @@ def test_cli_rejects_output_link_and_preserves_source(tmp_path):
     assert alias.samefile(previous)
     assert previous.read_text() == 'relatorio anterior'
     assert source.read_bytes() == original
+
+
+def test_report_does_not_overwrite_new_destination_after_last_check(tmp_path, monkeypatch):
+    """A competing creation after the last observation must win."""
+    import pytest
+    import gerar_relatorio
+
+    output = tmp_path / "relatorio.html"
+    original = gerar_relatorio._estado_saida
+    calls = 0
+
+    def race(path):
+        nonlocal calls
+        state = original(path)
+        calls += 1
+        if calls == 2:
+            output.write_text("outra gravação", encoding="utf-8")
+        return state
+
+    monkeypatch.setattr(gerar_relatorio, "_estado_saida", race)
+    with pytest.raises(ValueError, match="alterad"):
+        gerar_relatorio.salvar_relatorio(output, "novo")
+    assert output.read_text(encoding="utf-8") == "outra gravação"
+    assert list(tmp_path.iterdir()) == [output]
+
+
+def test_report_publishes_new_destination_completely(tmp_path):
+    from gerar_relatorio import salvar_relatorio
+
+    output = tmp_path / "relatorio.html"
+    salvar_relatorio(output, "novo completo")
+    assert output.read_text(encoding="utf-8") == "novo completo"
+    assert list(tmp_path.iterdir()) == [output]
