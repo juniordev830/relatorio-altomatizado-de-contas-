@@ -72,24 +72,35 @@ class ErroValidacao(ValueError):
 
 def carregar_dados(caminho: str, aba) -> pd.DataFrame:
     """Lê a planilha e faz limpeza básica."""
-    # Keep Excel flags distinct from numeric 0/1 before pandas infers types.
-    df = pd.read_excel(
-        caminho, sheet_name=aba,
-        # Literal category labels (e.g. "NA", "NULL", "001") are not
-        # missing-value tokens or numeric codes. Empty cells remain missing.
-        dtype={COLUNA_CATEGORIA: object},
-        keep_default_na=False, na_values=[""],
-        converters={COLUNA_VALOR: lambda valor: str(valor) if isinstance(valor, bool) else valor},
-    )
-
+    # Read the original labels before pandas automatically renames duplicate
+    # headers (e.g. Total -> Total.1). Both reads use the same workbook.
     required = [column for column in (COLUNA_CATEGORIA, COLUNA_VALOR) if column]
-    missing = [column for column in required if column not in df.columns]
-    if missing:
-        raise ErroValidacao(f"Colunas obrigatórias ausentes: {', '.join(missing)}")
+    configured = set(required) | ({COLUNA_DATA} if COLUNA_DATA else set())
+    with pd.ExcelFile(caminho) as workbook:
+        header = workbook.parse(aba, header=None, nrows=1, dtype=object,
+                                keep_default_na=False)
+        labels = header.iloc[0].tolist() if not header.empty else []
+        if any(labels.count(column) > 1 for column in configured):
+            raise ErroValidacao("Cabeçalho ambíguo: colunas configuradas duplicadas.")
+        missing = [column for column in required if column not in labels]
+        if missing:
+            raise ErroValidacao(f"Colunas obrigatórias ausentes: {', '.join(missing)}")
 
+        # Keep Excel flags distinct from numeric 0/1 before pandas infers types.
+        df = workbook.parse(
+            aba,
+            # Literal category labels are not missing-value tokens or numeric codes.
+            dtype={COLUNA_CATEGORIA: object},
+            keep_default_na=False, na_values=[""],
+            converters={COLUNA_VALOR: lambda valor: str(valor) if isinstance(valor, bool) else valor},
+        )
     # remove linhas totalmente vazias
     df = df.dropna(how="all")
     linhas_preenchidas = len(df)
+    # A configured optional date header must really exist in the workbook.
+    # Count filled rows before discarding the generated auxiliary column.
+    if COLUNA_DATA and COLUNA_DATA not in labels and COLUNA_DATA in df.columns:
+        df = df.drop(columns=[COLUNA_DATA])
     df[COLUNA_VALOR] = pd.to_numeric(df[COLUNA_VALOR], errors="coerce")
     df = df.dropna(subset=[COLUNA_CATEGORIA, COLUNA_VALOR])
     # A category made only of whitespace is missing, but keep real labels intact.
@@ -129,6 +140,52 @@ def resumo_importacao(df: pd.DataFrame) -> dict:
         "linhas_descartadas": int(df.attrs.get("linhas_descartadas", 0)),
         "coluna_data_presente": tem_data,
         "registros_sem_mes": sem_mes if tem_data is not None else None,
+    }
+
+
+def _movimento(valores: pd.Series) -> dict:
+    """Contagens por sinal e somas compensadas, inclusive para grupo vazio."""
+    positivos = valores[valores > 0]
+    negativos = valores[valores < 0]
+    total = _somar(valores)
+    return {
+        "registros": len(valores),
+        "total": total,
+        "registros_positivos": len(positivos),
+        "registros_negativos": len(negativos),
+        "registros_zero": int((valores == 0).sum()),
+        "total_positivo": _somar(positivos),
+        "total_negativo": _somar(negativos),
+    }
+
+
+def resumo_financeiro(df: pd.DataFrame) -> dict:
+    """Agrega somente valores válidos, sem nomes de categorias ou datas."""
+    movimento = _movimento(df[COLUNA_VALOR])
+    quantidade = movimento.pop("registros")
+    return {**resumo_importacao(df), **movimento, "media": movimento["total"] / quantidade}
+
+
+def resumo_mensal(df: pd.DataFrame, *, detalhar_sinais: bool = False) -> dict:
+    """Contagens e somas por mês observado, separando registros sem data válida."""
+    def resumir(valores):
+        if detalhar_sinais:
+            return _movimento(valores)
+        return {"registros": len(valores), "total": _somar(valores)}
+
+    meses = []
+    sem_mes = df[COLUNA_VALOR]
+    if COLUNA_DATA and COLUNA_DATA in df.columns:
+        datas = df[COLUNA_DATA]
+        sem_mes = df.loc[datas.isna(), COLUNA_VALOR]
+        com_mes = df.loc[datas.notna()]
+        for mes, grupo in com_mes.groupby(com_mes[COLUNA_DATA].dt.to_period("M"), sort=True):
+            valores = grupo[COLUNA_VALOR]
+            meses.append({"mes": str(mes), **resumir(valores)})
+    return {
+        **resumo_importacao(df),
+        "meses": meses,
+        "sem_mes": resumir(sem_mes),
     }
 
 
@@ -320,7 +377,15 @@ def salvar_relatorio(saida: Path, html: str) -> None:
             os.fsync(arquivo.fileno())
         if _estado_saida(destino) != anterior:
             raise ErroValidacao("A saída foi alterada durante a gravação; relatório preservado.")
-        temporario.replace(destino)
+        if anterior is None:
+            # A new path must never overwrite a concurrent creation, even
+            # after the final observation. Both paths share a filesystem.
+            try:
+                os.link(temporario, destino)
+            except FileExistsError:
+                raise ErroValidacao("A saída foi alterada durante a gravação; relatório preservado.") from None
+        else:
+            temporario.replace(destino)
     finally:
         if temporario is not None:
             temporario.unlink(missing_ok=True)
@@ -334,7 +399,11 @@ def main():
     validacao = parser.add_mutually_exclusive_group()
     validacao.add_argument("--validar", action="store_true", help="Valida a planilha sem gerar gráficos ou HTML")
     validacao.add_argument("--validar-json", action="store_true", help="Valida a planilha e imprime somente contagens em JSON")
+    validacao.add_argument("--resumo-json", action="store_true", help="Resume valores e contagens sem gerar HTML ou revelar categorias")
+    validacao.add_argument("--resumo-mensal-json", action="store_true", help="Resume valores por mês sem gerar HTML ou revelar categorias")
+    validacao.add_argument("--movimento-mensal-json", action="store_true", help="Resume valores por mês e sinal, sem revelar categorias")
     args = parser.parse_args()
+    json_only = args.validar_json or args.resumo_json or args.resumo_mensal_json or args.movimento_mensal_json
 
     caminho = Path(args.arquivo)
     saida = Path(args.saida)
@@ -342,9 +411,9 @@ def main():
         if not caminho.is_file():
             parser.error("A entrada deve ser um arquivo regular existente.")
 
-        if not (args.validar or args.validar_json) and saida.exists() and saida.samefile(caminho):
+        if not (args.validar or json_only) and saida.exists() and saida.samefile(caminho):
             parser.error("O arquivo de saída deve ser diferente da planilha de entrada.")
-        if not args.validar_json:
+        if not json_only:
             print(f"Lendo {caminho} ...")
         df = carregar_dados(str(caminho), args.aba)
     except ErroValidacao as error:
@@ -352,11 +421,17 @@ def main():
     except (ValueError, OSError, BadZipFile, InvalidFileException,
             ParseError, KeyError, IndexError, EOFError) as error:
         # Bibliotecas podem incluir nome da aba, caminho e dados internos em erros.
-        if args.validar_json:
+        if json_only:
             parser.error("Não foi possível ler a planilha ou selecionar a aba.")
         parser.error(str(error))
-    if args.validar_json:
-        print(json.dumps(resumo_importacao(df)))
+    if json_only:
+        if args.resumo_mensal_json or args.movimento_mensal_json:
+            resumo = resumo_mensal(df, detalhar_sinais=args.movimento_mensal_json)
+        elif args.resumo_json:
+            resumo = resumo_financeiro(df)
+        else:
+            resumo = resumo_importacao(df)
+        print(json.dumps(resumo, allow_nan=False))
         return
     print(f"{len(df)} linhas carregadas.")
     for aviso in avisos_importacao(df):

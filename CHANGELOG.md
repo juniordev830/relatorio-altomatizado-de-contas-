@@ -2,6 +2,15 @@
 
 ## Não lançado
 
+- Adiciona movimento mensal agregado por sinal, preservando o total compensado e separando datas inválidas.
+
+- Publica relatórios novos sem sobrescrever uma criação concorrente no caminho de saída.
+
+- Adiciona resumo mensal JSON, separando registros sem data válida.
+- Adiciona resumo JSON agregado de valores e contagens, sem gerar HTML nem revelar rótulos ou datas.
+
+- Recusa cabeçalhos configurados duplicados antes da normalização pelo pandas, preservando o relatório anterior em entradas ambíguas.
+
 - Acrescenta a tabela mensal acessível com a mesma agregação do gráfico, sem depender da leitura visual do SVG.
 
 - Segurança da saída HTML: recusa destinos especiais e múltiplos links físicos; evita substituir mudanças concorrentes detectadas.

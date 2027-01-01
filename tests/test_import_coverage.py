@@ -206,3 +206,68 @@ def test_numeric_looking_text_codes_are_distinct(tmp_path, monkeypatch):
     workbook.save(source)
     frame = report.carregar_dados(source, 0)
     assert report._totais_por_categoria(frame).to_dict() == {"1": 20, "001": 10}
+
+
+def test_cli_refuses_duplicate_configured_headers_without_overwriting_report(tmp_path):
+    """Pandas must not silently select the first of ambiguous columns."""
+    import json
+
+    script = Path(__file__).resolve().parents[1] / "gerar_relatorio.py"
+    for duplicated in ("Produto", "Total", "Data"):
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.append(["Produto", "Total", "Data", duplicated])
+        sheet.append(["Categoria fictícia", 20, "2026-12-13", "fictício"])
+        source = tmp_path / "ambiguo.xlsx"
+        workbook.save(source)
+        original = source.read_bytes()
+        report = tmp_path / "relatorio.html"
+        previous = b"relatorio anterior"
+        report.write_bytes(previous)
+        command = [sys.executable, str(script), str(source), "--saida", str(report)]
+        for mode in (["--validar-json"], []):
+            result = subprocess.run(command + mode, capture_output=True, encoding="utf-8", timeout=30)
+            assert result.returncode == 2
+            assert "Cabeçalho ambíguo" in result.stderr
+            assert "Categoria fictícia" not in result.stderr
+            if mode:
+                assert result.stdout == ""
+            assert report.read_bytes() == previous
+            assert source.read_bytes() == original
+
+    # Unused headers may repeat without making the configured columns ambiguous.
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.append(["Produto", "Total", "Auxiliar", "Auxiliar"])
+    sheet.append(["Categoria fictícia", 20, "a", "b"])
+    workbook.save(source)
+    result = subprocess.run(command + ["--validar-json"], capture_output=True, encoding="utf-8", timeout=30, check=True)
+    assert json.loads(result.stdout)["registros_validos"] == 1
+
+
+def test_generated_suffix_cannot_be_mistaken_for_configured_header(tmp_path, monkeypatch):
+    import pytest
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
+    import gerar_relatorio as report
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.append(["Produto", "Total", "Auxiliar", "Auxiliar"])
+    sheet.append(["Item fictício", 20, "2026-01-01", "2026-02-01"])
+    sheet.append([None, None, None, "dado auxiliar fictício"])
+    source = tmp_path / "sufixos.xlsx"
+    workbook.save(source)
+    original = source.read_bytes()
+
+    monkeypatch.setattr(report, "COLUNA_DATA", "Auxiliar.1")
+    frame = report.carregar_dados(source, 0)
+    assert "Auxiliar.1" not in frame.columns
+    assert report.resumo_importacao(frame)["coluna_data_presente"] is False
+    assert report.resumo_importacao(frame)["linhas_descartadas"] == 1
+    assert report.grafico_temporal(frame) is None
+
+    monkeypatch.setattr(report, "COLUNA_VALOR", "Auxiliar.1")
+    with pytest.raises(report.ErroValidacao, match="Colunas obrigatórias ausentes"):
+        report.carregar_dados(source, 0)
+    assert source.read_bytes() == original
